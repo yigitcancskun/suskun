@@ -120,3 +120,11 @@ def test_yeni_ve_eski_listelerde_ortak_yukleyici_yok(listeler):
     )
     assert eski and yeni and beden
     assert not eski & (yeni | beden)
+
+
+def test_yeni_gercek_ses_klipleri_yukleyiciyi_yazar(listeler):
+    bilgiler = etiketleri_oku(VERI / "ham" / "fsd50k")[1]
+    _, yeni, beden = listeler
+    for liste in (yeni, beden):
+        klipler = [k for k in liste if k.kume == "gercek_ses"]
+        assert all(k.ek["yukleyici"] == bilgiler[k.kaynak_id]["uploader"] for k in klipler)

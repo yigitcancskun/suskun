@@ -314,7 +314,7 @@ def gercek_ses_klibi(kimlik: str, tur: str, sure: float, bilgi: dict) -> Klip:
         kaynak=KAYNAK_FSD50K,
         kaynak_id=kimlik,
         lisans=lisans_adi(bilgi["license"]),
-        ek={"tur": tur},
+        ek={"tur": tur, "yukleyici": bilgi["uploader"]},
     )
 
 

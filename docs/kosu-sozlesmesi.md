@@ -21,7 +21,8 @@ uv run python -m suskun.kosucu --bolme hiz --sistem ham
 
 - `hiz` koşusu her süreçte tek sistemle çalışır, kart meşgulse beklemeden reddeder.
 - `dev` ve `test` koşuları, kartta `--en-fazla-dolu` (2500 MiB) üstü doluysa 60 sn arayla bekler.
-- Yarım son satır ve `hata` dolu klipler devam ederken yeniden koşulur.
+- Yarım son satır ve `hata` dolu klipler `dev` ve `test` koşusunda devam ederken yeniden koşulur,
+  `hiz` koşusu ise baştan başlar. `test` koşusu yalnızca başladığı git commit'iyle sürer.
 - **Yeni bir klip listesi eklenince** (B1, A5) eski koşu klasörü sürdürülemez: tasarım
   `manifestler`in aynı kalmasını istiyor. Eski klasör taşınıp baştan koşulur.
 - `kelime` ve `silero_kelime` koşucuda yoktur (Parça B son işlemi).

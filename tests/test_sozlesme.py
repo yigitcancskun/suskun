@@ -39,6 +39,7 @@ def fsd_klip(ad, bolme, fsd_kimligi="42"):
             referans="",
             kaynak="fsd50k",
             kaynak_id=fsd_kimligi,
+            ek={"tur": "muzik"},
         )
     )
 
@@ -183,26 +184,63 @@ def test_ayni_fsd50k_kimligi_iki_bolmede_olamaz():
         bolmeleri_dogrula([fsd_klip("a", "dev"), fsd_klip("b", "test")])
 
 
+def turetilen(kume, bolme, ebeveyn):
+    return Klip.sozlukten(
+        klip_sozlugu(id=f"{kume}/1", kume=kume, bolme=bolme, ek={"ebeveyn": ebeveyn})
+    )
+
+
 def test_turetilen_klip_kaynaginin_bolmesinde_olmali():
-    kaynak = fsd_klip("a", "dev")
+    gurultu = fsd_klip("a", "dev")
+    cumle = Klip.sozlukten(klip_sozlugu())
+    ebeveyn = [cumle.id, gurultu.id]
 
-    def kuyruk(bolme):
-        return Klip.sozlukten(
-            klip_sozlugu(id="kuyruk/1", kume="kuyruk", bolme=bolme, ek={"ebeveyn": [kaynak.id]})
-        )
-
-    bolmeleri_dogrula([kaynak, kuyruk("dev")])
+    bolmeleri_dogrula([gurultu, cumle, turetilen("kuyruk", "dev", ebeveyn)])
+    bolmeleri_dogrula([cumle, turetilen("kisik", "dev", [cumle.id])])
     with pytest.raises(SozlesmeHatasi, match="farklı bölmede"):
-        bolmeleri_dogrula([kaynak, kuyruk("test")])
+        bolmeleri_dogrula([gurultu, cumle, turetilen("kuyruk", "test", ebeveyn)])
     with pytest.raises(SozlesmeHatasi, match="listelerde yok"):
-        bolmeleri_dogrula([kuyruk("dev")])
+        bolmeleri_dogrula([cumle, turetilen("kuyruk", "dev", ebeveyn)])
+
+
+@pytest.mark.parametrize(
+    "kume, ek",
+    [
+        ("kuyruk", {}),
+        ("kuyruk", {"ebeveyn": ["konusma/1"]}),
+        ("kuyruk", {"ebeveyn": ["konusma/1", "konusma/2"]}),
+        ("kuyruk", {"ebeveyn": ["konusma/1", "gercek_ses/a", "gercek_ses/b"]}),
+        ("kisik", {}),
+        ("kisik", {"ebeveyn": ["gercek_ses/a"]}),
+        ("kisik", {"ebeveyn": ["konusma/1", "konusma/2"]}),
+        ("kalip", {"cumle_no": 1}),
+        ("kalip", {"konusmaci": "ses1"}),
+        ("gercek_ses", {}),
+        ("gercek_ses", {"tur": "music"}),
+    ],
+)
+def test_kumeye_gore_zorunlu_ek(kume, ek):
+    degisen = {"id": f"{kume}/1", "kume": kume, "ek": ek}
+    if kume == "gercek_ses":
+        degisen |= {"referans": "", "kaynak": "fsd50k"}
+    with pytest.raises(SozlesmeHatasi, match=r"ek(\.|:)"):
+        Klip.sozlukten(klip_sozlugu(**degisen))
 
 
 def test_kalip_sesi_iki_bolmede_olamaz():
     def kalip(ad, bolme):
         return Klip.sozlukten(
-            klip_sozlugu(id=f"kalip/{ad}", kume="kalip", bolme=bolme, ek={"konusmaci": "ses1"})
+            klip_sozlugu(
+                id=f"kalip/{ad}", kume="kalip", bolme=bolme, ek={"konusmaci": "ses1", "cumle_no": 1}
+            )
         )
 
     with pytest.raises(SozlesmeHatasi, match="kalip sesi"):
         bolmeleri_dogrula([kalip("a", "dev"), kalip("b", "test")])
+
+
+def test_ayni_fleurs_cumlesi_iki_bolmede_olamaz():
+    a = Klip.sozlukten(klip_sozlugu())
+    b = Klip.sozlukten(klip_sozlugu(id="konusma/2", bolme="test"))
+    with pytest.raises(SozlesmeHatasi, match="cümle kimliği"):
+        bolmeleri_dogrula([a, b])

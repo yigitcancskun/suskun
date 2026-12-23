@@ -71,6 +71,16 @@ EK_ALANLARI = {
     "cumle_no": _tamsayi,
 }
 
+ZORUNLU_EK = {
+    "gercek_ses": ("tur",),
+    "kalip": ("konusmaci", "cumle_no"),
+    "kuyruk": ("ebeveyn",),
+    "kisik": ("ebeveyn",),
+}
+GERCEK_SES_TURLERI = ("muzik", "gurultu")
+# Türetilen kümenin kaynak klipleri: her kümeden bir tane.
+EBEVEYN_KUMELERI = {"kuyruk": ("konusma", "gercek_ses"), "kisik": ("konusma",)}
+
 
 def _alanlar_tam(sinif, veri) -> None:
     _sart(isinstance(veri, dict), f"{sinif.__name__}: nesne olmalı")
@@ -123,6 +133,14 @@ class Klip:
         for ad, deger in self.ek.items():
             _sart(ad in EK_ALANLARI, f"ek: bilinmeyen ad {ad!r}")
             EK_ALANLARI[ad](deger, f"ek.{ad}")
+        eksik = [ad for ad in ZORUNLU_EK.get(self.kume, ()) if ad not in self.ek]
+        _sart(not eksik, f"ek: {self.kume} için zorunlu ad eksik: {eksik}")
+        if self.kume == "gercek_ses":
+            _sart(self.ek["tur"] in GERCEK_SES_TURLERI, f"ek.tur: {GERCEK_SES_TURLERI} olmalı")
+        if self.kume in EBEVEYN_KUMELERI:
+            kumeler = sorted(k.split("/", 1)[0] for k in self.ek["ebeveyn"])
+            beklenen = sorted(EBEVEYN_KUMELERI[self.kume])
+            _sart(kumeler == beklenen, f"ek.ebeveyn: {self.kume} için {beklenen} olmalı")
 
     @classmethod
     def sozlukten(cls, veri: dict) -> "Klip":
@@ -238,7 +256,8 @@ def ciktilari_yaz(yol: str | os.PathLike, ciktilar: Iterable[Cikti]) -> None:
 def bolmeleri_dogrula(klipler: Iterable[Klip]) -> None:
     """Bütün klip listeleri birlikte verilir; `dev` ile `test` arasında sızıntı arar.
 
-    - Aynı FSD50K kimliği ve `kalip`ta aynı ses iki bölmede birden olamaz.
+    - Aynı FSD50K kimliği, `konusma`da aynı cümle kimliği ve `kalip`ta aynı ses iki bölmede
+      birden olamaz.
     - Türetilen klip (`ek.ebeveyn`) kaynaklarıyla aynı bölmededir.
     """
     klipler = list(klipler)
@@ -249,7 +268,9 @@ def bolmeleri_dogrula(klipler: Iterable[Klip]) -> None:
         anahtarlar = []
         if klip.kaynak == KAYNAK_FSD50K:
             anahtarlar.append(("FSD50K kimliği", klip.kaynak_id))
-        if klip.kume == "kalip" and "konusmaci" in klip.ek:
+        if klip.kume == "konusma":
+            anahtarlar.append(("FLEURS cümle kimliği", klip.kaynak_id))
+        if klip.kume == "kalip":
             anahtarlar.append(("kalip sesi", klip.ek["konusmaci"]))
         for anahtar in anahtarlar:
             onceki = gorulen.setdefault(anahtar, klip.bolme)

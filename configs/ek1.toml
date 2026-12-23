@@ -15,6 +15,10 @@ egitim_alt_sinir = "0.05"  # yeni uydurma oranının %95 alt sınırı bunu aşa
 
 # Yeni klip listelerinin sha256 değerleri, koşulardan önce yazıldı.
 # Listeler bunlarla aynı değilse karar üretilmez.
+# 1.250 WAV'ın koşulardan önceki toplu sha256 değeri (yalnız kayıt, kod denetlemez):
+# 1915da392622283035d41dea0a05d7b4a6ee4e042cc028d5311c874fb72325c2
+# Onu üreten komut (depo kökünde):
+# find data/ek1/wav data/ek1_beden/wav -type f -name '*.wav' | LC_ALL=C sort | xargs sha256sum --binary | sha256sum
 [listeler]
 "data/ek1/gercek_ses" = "4c9d45530a1553896c12588bd84594f51a368c098230b85ac8b8d420ecfbac42"
 "data/ek1/konusma" = "469d26a4f2bd67667ec98090bf026f57f62fd14904a7cd69d95b37dfc5894671"

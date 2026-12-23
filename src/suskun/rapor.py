@@ -550,6 +550,10 @@ def rapor_metni(depo, secim, karar, metinler, olcumler, asilan, maliyetler, olcu
         "- Söylenen kalıplar gerçek insan sesi değildir ve kimse tarafından dinlenmemiştir.",
         "- Fısıltı ölçülmemiştir.",
         "- Mubit'in eğitim verisi FLEURS ile örtüşebilir; FLEURS'teki WER'i iyimser olabilir.",
+        (
+            "- Mubit'in sonucu faster-whisper içindir; kısa sesi 30 saniyeye sıfırla dolduran "
+            "transformers gibi araçlarda bazı konuşmasız kliplerde metin üretebilir."
+        ),
     ]
     s += [f"- `{ad}` ölçülemedi." for ad in olculemeyen]
     s += [f"- {n}" for n in dev_notlari(depo, secim)]

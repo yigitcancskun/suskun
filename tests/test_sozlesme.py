@@ -144,7 +144,7 @@ def test_bolutte_eksik_alan_reddedilir():
         {"ek": {"tohum": 1.5}},
         {"ek": {"cumle_no": "3"}},
         {"ek": {"ebeveyn": "konusma/2"}},
-        {"kume": "sessizlik", "id": "sessizlik/1"},  # referans dolu
+        {"kume": "sessizlik", "id": "sessizlik/1", "kaynak_id": "sifir/5"},  # referans dolu
         {"kaynak_id": ""},
         {"referans": ""},
         {"referans": "  "},

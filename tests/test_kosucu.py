@@ -64,7 +64,9 @@ class SahteModel:
         return iter([bolut]), None
 
 
-def calistir(klasor, model, n=5, sistem="ham", bolme="dev", sha="aaa", olc=bos_kart, **kw):
+def calistir(
+    klasor, model, n=5, sistem="ham", bolme="dev", sha="aaa", olc=bos_kart, ortam=ORTAM, **kw
+):
     cozulen = sistem_coz(sistem, SISTEMLER, {"temel": "ham"})
     return kos(
         klipler(n),
@@ -74,7 +76,7 @@ def calistir(klasor, model, n=5, sistem="ham", bolme="dev", sha="aaa", olc=bos_k
         klasor,
         lambda: model,
         ses_oku,
-        ORTAM,
+        ortam,
         olc,
         **kw,
     )
@@ -143,6 +145,41 @@ def test_yarida_kalan_hiz_kosusu_bastan_baslar(tmp_path):
     sonuc = calistir(tmp_path, model, bolme="hiz")
     assert model.cagrilar == [0, 1, 2, 3, 4]
     assert sonuc["oturum_sayisi"] == 1 and sonuc["sayim"]["isinma"] == 5
+
+
+def test_hatali_bitmis_hiz_kosusu_bastan_baslar(tmp_path):
+    assert calistir(tmp_path, SahteModel(patlayan={1}), bolme="hiz")["sayim"]["hatali"] == 1
+    once = (tmp_path / "cikti.jsonl").read_bytes()
+    with pytest.raises(KosuHatasi, match="kart meşgul"):
+        mesgul = {"once_mib": 2001, "once_yuk": 0}
+        calistir(tmp_path, SahteModel(), bolme="hiz", olc=lambda: mesgul)
+    assert (tmp_path / "cikti.jsonl").read_bytes() == once  # hatalı satır silinmedi
+
+    model = SahteModel()
+    sonuc = calistir(tmp_path, model, bolme="hiz")
+    assert model.cagrilar == [0, 1, 2, 3, 4]
+    assert sonuc["oturum_sayisi"] == 1 and sonuc["sayim"]["hatali"] == 0
+    assert len(ciktilari_oku(tmp_path / "cikti.jsonl")) == 5
+    # Hatasız bitmiş hız koşusu olduğu gibi kalır.
+    model = SahteModel()
+    assert calistir(tmp_path, model, bolme="hiz") == sonuc and model.cagrilar == []
+
+
+@pytest.mark.parametrize("bolme", ["test", "dev"])
+def test_baska_commit_ile_yalniz_test_kosusu_surdurulemez(tmp_path, bolme):
+    yeni = ORTAM | {"git": {"commit": "b" * 40, "temiz": True}}
+    with pytest.raises(KeyboardInterrupt):
+        calistir(tmp_path, SahteModel(kesilen=3), bolme=bolme)
+    if bolme == "dev":
+        assert calistir(tmp_path, SahteModel(), bolme=bolme, ortam=yeni)["durum"] == "bitti"
+        return
+    once = (tmp_path / "cikti.jsonl").read_bytes(), (tmp_path / "kosu.json").read_bytes()
+    with pytest.raises(KosuHatasi, match=f"{'a' * 40}.*{'b' * 40}"):
+        calistir(tmp_path, SahteModel(), bolme=bolme, ortam=yeni)
+    assert once == ((tmp_path / "cikti.jsonl").read_bytes(), (tmp_path / "kosu.json").read_bytes())
+    # Aynı commit sürdürür; bitmiş koşu başka commit'ten çağrılınca değişmeden döner.
+    sonuc = calistir(tmp_path, SahteModel(), bolme=bolme)
+    assert calistir(tmp_path, SahteModel(), bolme=bolme, ortam=yeni) == sonuc
 
 
 def test_vad_konusma_bulamazsa_model_cagrilmaz(tmp_path):

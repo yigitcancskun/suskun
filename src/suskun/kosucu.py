@@ -236,11 +236,10 @@ def kos(
         "manifestler": manifestler,
     }
     eski = kosu_oku(kosu_yolu) if kosu_yolu.exists() else None
+    bastan = False
     if eski and bolme == "hiz" and eski["durum"] == "suruyor":
         # Yarıda kalan hız koşusu sürdürülmez, baştan başlar.
-        kosu_yolu.unlink()
-        cikti_yolu.unlink(missing_ok=True)
-        eski = None
+        eski, bastan = None, True
     if eski:
         degisen = kosu_devam_farklari(eski, yeni)
         if degisen:
@@ -248,14 +247,23 @@ def kos(
                 f"{klasor}: ayar değişmiş ({', '.join(degisen)}). Bu klasöre yazılmaz; "
                 "eskisini başka yere taşıyın."
             )
-    elif cikti_yolu.exists():
+        if bolme == "hiz" and eski["sayim"]["hatali"]:
+            # Hatalı klip tek başına yeniden ölçülemez: hız koşusu tek oturumdur.
+            eski, bastan = None, True
+    elif not bastan and cikti_yolu.exists():
         raise KosuHatasi(f"{klasor}: cikti.jsonl var ama kosu.json yok")
 
-    ciktilar = onceki_ciktilar(cikti_yolu, sistem["sistem"])
+    # Baştan başlayan koşunun eski dosyaları ancak kart denetimi geçilince üzerine yazılır.
+    ciktilar = [] if bastan else onceki_ciktilar(cikti_yolu, sistem["sistem"])
     bitmis = {c.id for c in ciktilar}
     kalan = [k for k in klipler if k.id not in bitmis]
     if eski and eski["durum"] == "bitti" and not kalan:
         return eski
+    if eski and bolme == "test" and eski["git"]["commit"] != ortam["git"]["commit"]:
+        raise KosuHatasi(
+            f"{klasor}: test koşusu {eski['git']['commit']} commit'iyle başladı, "
+            f"{ortam['git']['commit']} ile sürdürülemez."
+        )
 
     olcum = olc()
     if bolme == "hiz" and (

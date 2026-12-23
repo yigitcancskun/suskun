@@ -1,0 +1,152 @@
+{
+  "kod": "SAHIBE_SOR",
+  "kod_k": "RAKIP_COZUYOR",
+  "kod_k_tum": "RAKIP_YAKIN",
+  "yalniz_kalip_yuzunden": [
+    "kelime",
+    "silero_kelime"
+  ],
+  "temel": "ham",
+  "olculemeyen": [],
+  "sistemler": {
+    "ham": {
+      "k": 0.9609704641350211,
+      "k_tum": 1.0,
+      "wer": 0.0584713474846435,
+      "kisik_silinme": 0.03,
+      "kalip_yakalanan": 150,
+      "kalip_klip": 150,
+      "kalip_kaybi": 0.0,
+      "asilan_sinirlar": [],
+      "maliyet": {
+        "hiz_medyan": 0.024210591681346066,
+        "hiz_p95": 0.04037699475373835,
+        "bellek_mib": 1952
+      }
+    },
+    "ham_serbest": {
+      "k": 0.9609704641350211,
+      "k_tum": 1.0,
+      "wer": 0.0584713474846435,
+      "kisik_silinme": 0.03,
+      "kalip_yakalanan": 150,
+      "kalip_klip": 150,
+      "kalip_kaybi": 0.0,
+      "asilan_sinirlar": [],
+      "maliyet": {
+        "hiz_medyan": 0.024449941627904363,
+        "hiz_p95": 0.040170208220945205,
+        "bellek_mib": 1953
+      }
+    },
+    "yerlesik": {
+      "k": 0.9609704641350211,
+      "k_tum": 1.0,
+      "wer": 0.0584713474846435,
+      "kisik_silinme": 0.03,
+      "kalip_yakalanan": 150,
+      "kalip_klip": 150,
+      "kalip_kaybi": 0.0,
+      "asilan_sinirlar": [],
+      "maliyet": {
+        "hiz_medyan": 0.02439714312174902,
+        "hiz_p95": 0.04068904136542899,
+        "bellek_mib": 1953
+      }
+    },
+    "silero": {
+      "k": 0.1371308016877637,
+      "k_tum": 0.14662447257383968,
+      "wer": 0.055205660524065,
+      "kisik_silinme": 0.0275,
+      "kalip_yakalanan": 150,
+      "kalip_klip": 150,
+      "kalip_kaybi": 0.0,
+      "asilan_sinirlar": [],
+      "maliyet": {
+        "hiz_medyan": 0.025409497024059674,
+        "hiz_p95": 0.04121083408848524,
+        "bellek_mib": 1952
+      }
+    },
+    "silero_ayarli": {
+      "k": 0.03481012658227848,
+      "k_tum": 0.03691983122362869,
+      "wer": 0.05559443278127673,
+      "kisik_silinme": 0.0225,
+      "kalip_yakalanan": 150,
+      "kalip_klip": 150,
+      "kalip_kaybi": 0.0,
+      "asilan_sinirlar": [],
+      "maliyet": {
+        "hiz_medyan": 0.025725686824033485,
+        "hiz_p95": 0.040683751954402346,
+        "bellek_mib": 1952
+      }
+    },
+    "ten_ayarli": {
+      "k": 0.7943037974683544,
+      "k_tum": 0.820675105485232,
+      "wer": 0.056138713941373146,
+      "kisik_silinme": 0.03,
+      "kalip_yakalanan": 150,
+      "kalip_klip": 150,
+      "kalip_kaybi": 0.0,
+      "asilan_sinirlar": [],
+      "maliyet": {
+        "hiz_medyan": 0.02859706323020561,
+        "hiz_p95": 0.04259342954391473,
+        "bellek_mib": 1952
+      }
+    },
+    "kelime": {
+      "k": 0.026371308016877638,
+      "k_tum": 0.026371308016877638,
+      "wer": 0.05683850400435425,
+      "kisik_silinme": 0.03,
+      "kalip_yakalanan": 1,
+      "kalip_klip": 150,
+      "kalip_kaybi": 0.9933333333333333,
+      "asilan_sinirlar": [
+        "kalip_kaybi"
+      ],
+      "maliyet": {
+        "hiz_medyan": 0.024210591681346066,
+        "hiz_p95": 0.04037699475373835,
+        "bellek_mib": 1952
+      }
+    },
+    "silero_kelime": {
+      "k": 0.004219409282700422,
+      "k_tum": 0.004219409282700422,
+      "wer": 0.05559443278127673,
+      "kisik_silinme": 0.0225,
+      "kalip_yakalanan": 2,
+      "kalip_klip": 150,
+      "kalip_kaybi": 0.9866666666666667,
+      "asilan_sinirlar": [
+        "kalip_kaybi"
+      ],
+      "maliyet": {
+        "hiz_medyan": 0.025725686824033485,
+        "hiz_p95": 0.040683751954402346,
+        "bellek_mib": 1952
+      }
+    },
+    "mubit": {
+      "k": 0.04430379746835443,
+      "k_tum": 0.05379746835443038,
+      "wer": 0.056449731747142524,
+      "kisik_silinme": 0.0275,
+      "kalip_yakalanan": 150,
+      "kalip_klip": 150,
+      "kalip_kaybi": 0.0,
+      "asilan_sinirlar": [],
+      "maliyet": {
+        "hiz_medyan": 0.02441593659262286,
+        "hiz_p95": 0.04040277585028346,
+        "bellek_mib": 1952
+      }
+    }
+  }
+}

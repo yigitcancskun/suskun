@@ -35,6 +35,7 @@ from suskun.sozlesme import (
     cikti_ekle,
     ciktilari_yaz,
     klipleri_oku,
+    kosu_devam_farklari,
     kosu_oku,
     kosu_yaz,
 )
@@ -48,8 +49,6 @@ PAKETLER = (
     "nvidia-cublas-cu12",
     "nvidia-cudnn-cu12",
 )
-# Devam ederken bunlardan biri değişmişse eski klasöre yazılmaz.
-AYAR_ANAHTARLARI = ("sistem", "bolme", "model", "cozumleme", "vad", "manifestler")
 # Bunları GPU gerektirmeyen son işlem olarak Parça B üretir.
 SON_ISLEM = ("kelime", "silero_kelime")
 IZGARA = re.compile(r"(silero|ten)_e(\d{2})_k(\d+)")
@@ -241,7 +240,7 @@ def kos(
         cikti_yolu.unlink(missing_ok=True)
         eski = None
     if eski:
-        degisen = [a for a in AYAR_ANAHTARLARI if eski[a] != yeni[a]]
+        degisen = kosu_devam_farklari(eski, yeni)
         if degisen:
             raise KosuHatasi(
                 f"{klasor}: ayar değişmiş ({', '.join(degisen)}). Bu klasöre yazılmaz; "

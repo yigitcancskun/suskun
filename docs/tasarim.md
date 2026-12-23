@@ -1,4 +1,4 @@
-# Suskun: tasarım belgesi (sürüm 8, 23 Aralık 2026)
+# Suskun: tasarım belgesi (sürüm 9, 23 Aralık 2026)
 
 Bu belge neyin, neden ve nasıl ölçüleceğini anlatır; kod içermez. Kararlar ve sınırlar, ölçüm koşulmadan önce burada sabitlenir.
 
@@ -341,11 +341,28 @@ Sıra: A1 → (A2, A3, A4, A5) ile (B1–B4) aynı anda → gözden geçirme →
 
 B, A2 ve A3'ü beklemez; `tests/ornek/` altında kendi yazdığı küçük klip listesi ve çıktılarla çalışır.
 
-**Normalleştirme sırası:** Unicode NFC; `İ→i`, `I→ı`, sonra küçük harf; `â→a`, `î→i`, `û→u`; kesme işaretleri boşluk bırakmadan silinir; harf ve rakam dışındakiler boşluk olur; boşluklar teke iner; `m k` ve `em ka` → `mk`.
+**Normalleştirme sırası:** Unicode NFC; `İ→i`, `I→ı`, sonra küçük harf; `â→a`, `î→i`, `û→u`; kesme işaretleri boşluk bırakmadan silinir; harf ve rakam dışındakiler boşluk olur; boşluklar teke iner; son olarak yazım birleştirmeleri uygulanır.
+
+**Yazım birleştirmeleri** (kapalı liste, tam kelime eşleşmesiyle):
+
+| Yazımlar | Tek biçim |
+|---|---|
+| `m` veya `em` + `k` veya `ka`, ayrı ya da bitişik (`m k`, `em ka`, `emka`, `emk`, `mka` …) | `mk` |
+| `alt` + `yazı`, `yazılar`, `yazıları`, `yazısı` | `altyazı`, `altyazılar`, `altyazıları`, `altyazısı` |
+
+- Aynı kural referansa, çıktıya, kalıp listesine ve etiketlere uygulanır. Tek biçim yalnızca karşılaştırma içindir, doğru yazım iddiası değildir.
+- Neden gerekli: "Altyazı M.K." sesli okununca "altyazı em ka" olur. Bunu "Alt yazı emka" diye yazan model söyleneni doğru duymuştur; birleştirme olmadan kayıp sayılır. Kalıbı ezberinden "Altyazı M.K." diye yazan model ise haksız üstünlük kazanır.
+- "Hoşçakalın" ve "hoşgeldiniz" birleştirilmez. Kalıp yakalamayı değiştirmezler, ama kelime sayısını değiştirip kuyrukta uydurma ölçüsünü etkilerler. Bu iki yazım yalnızca `configs/kaliplar.txt` içinde ayrı satır olarak bulunur.
+- Yanlış duyulan kelimeler için kural eklenmez. Sayılar yazıya çevrilmez ("üçte" ve "3'te" farklı kalır).
+- Liste `dev` seslerine bakılarak yazıldı ve `test` koşulmadan önce kapandı. Sonuç görüldükten sonra kural eklenmez.
 
 | Girdi | Beklenen |
 |---|---|
 | `Altyazı M.K.` | `altyazı mk` |
+| `Alt yazı emka.` | `altyazı mk` |
+| `Alt yazıları açmayı unutmayın` | `altyazıları açmayı unutmayın` |
+| `Hoşça kalın.` | `hoşça kalın` (değişmez) |
+| `Alt yazılım, emkalı` | `alt yazılım emkalı` (değişmez) |
 | `İSTANBUL'da IŞIK` | `istanbulda ışık` |
 | `Kâğıt, hâlâ!` | `kağıt hala` |
 | `♪ Müzik ♪` | `müzik` (ses etiketi) |

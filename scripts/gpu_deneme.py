@@ -7,18 +7,13 @@ import threading
 import time
 from pathlib import Path
 
+from suskun.kosucu import cuda_dll_yollarini_ekle
+
 KOK = Path(__file__).resolve().parents[1]
 os.environ.setdefault("HF_HOME", str(KOK / "models" / "hf"))
 
 MODEL = ("dropbox-dash/faster-whisper-large-v3-turbo", "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf")
 FLEURS = ("google/fleurs", "70bb2e84b976b7e960aa89f1c648e09c59f894dd")
-
-
-def cuda_dll_yollarini_ekle() -> None:
-    """Windows'ta pip ile gelen cuBLAS ve cuDNN DLL'leri PATH'e eklenmeden bulunmuyor."""
-    paketler = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"
-    ekler = [str(paketler / ad / "bin") for ad in ("cublas", "cudnn")]
-    os.environ["PATH"] = os.pathsep.join(ekler + [os.environ["PATH"]])
 
 
 class BellekIzleyici:

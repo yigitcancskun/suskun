@@ -1,0 +1,55 @@
+# Sistem tanımları (docs/tasarim.md bölüm 3). Koşu adları ve birleştirme kuralı:
+# docs/kosu-sozlesmesi.md
+
+[model.turbo]
+depo = "dropbox-dash/faster-whisper-large-v3-turbo"
+commit = "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf"
+klasor = "models/turbo"
+
+[model.mubit]
+depo = "MubitLabs/Mubit-Whisper-Large-v3-Turbo-AntiHallucination"
+commit = "1157c9fb6f070efaf2b1dff01885aa3c67013707"
+klasor = "models/mubit-ct2"
+
+# Bütün sistemlerde aynı olan çözümleme ayarları.
+[ortak]
+language = "tr"
+task = "transcribe"
+beam_size = 5
+temperature = 0
+condition_on_previous_text = false
+compression_ratio_threshold = "yok"
+hallucination_silence_threshold = "yok"
+no_speech_threshold = "yok"
+log_prob_threshold = "yok"
+
+# Sabit sistemler. Buradaki alanlar [ortak] üzerine yazılır.
+[sabit.ham]
+suppress_blank = true
+without_timestamps = false
+
+[sabit.ham_damgasiz]
+suppress_blank = true
+without_timestamps = true
+
+[sabit.ham_serbest_damgali]
+suppress_blank = false
+without_timestamps = false
+
+[sabit.ham_serbest_damgasiz]
+suppress_blank = false
+without_timestamps = true
+
+[sabit.mubit]
+model = "mubit"
+suppress_blank = false
+without_timestamps = true
+
+# temel + aşağıdaki alanlar
+[yerlesik]
+no_speech_threshold = 0.6
+log_prob_threshold = -1.0
+
+[vad]
+en_az_sessizlik_ms = 2000
+kenar_payi_ms = 400

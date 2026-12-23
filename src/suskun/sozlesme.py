@@ -243,6 +243,10 @@ def _benzersiz(kayitlar: list) -> None:
         gorulen.add(kayit.id)
 
 
+def _satir(kayit) -> str:
+    return json.dumps(asdict(kayit), ensure_ascii=False, allow_nan=False) + "\n"
+
+
 def _oku(sinif, yol: str | os.PathLike) -> list:
     kayitlar = []
     with open(yol, "rb") as dosya:
@@ -261,8 +265,7 @@ def _yaz(sinif, yol: str | os.PathLike, kayitlar: Iterable) -> None:
     kayitlar = list(kayitlar)
     _sart(all(isinstance(k, sinif) for k in kayitlar), f"yalnız {sinif.__name__} yazılır")
     _benzersiz(kayitlar)
-    satirlar = [json.dumps(asdict(k), ensure_ascii=False, allow_nan=False) + "\n" for k in kayitlar]
-    _dosya_yaz(Path(yol), "".join(satirlar))
+    _dosya_yaz(Path(yol), "".join(map(_satir, kayitlar)))
 
 
 def _dosya_yaz(yol: Path, icerik: str) -> None:
@@ -312,6 +315,12 @@ def kosu_klasoru_oku(klasor: str | os.PathLike) -> tuple[dict, list[Cikti]]:
             f"{klasor}: {cikti.id} satırında sistem {cikti.sistem!r}",
         )
     return kayit, ciktilar
+
+
+def cikti_ekle(dosya, cikti: Cikti) -> None:
+    """Açık dosyaya tek satır ekler ve diske iter (koşu yarıda kalabilir)."""
+    dosya.write(_satir(cikti))
+    dosya.flush()
 
 
 def bolmeleri_dogrula(klipler: Iterable[Klip]) -> None:

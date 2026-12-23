@@ -1,0 +1,147 @@
+import json
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from suskun.kosucu import KOK, KosuHatasi, kos, sistem_coz, toml_oku
+from suskun.sozlesme import Klip, ciktilari_oku
+
+SISTEMLER = toml_oku(KOK / "configs" / "sistemler.toml")
+ORTAM = {"model": {"ad": "sahte"}, "paketler": {}, "gpu": {}, "git_commit": "x", "git_kirli": False}
+OZET = {"konusma.jsonl": "aaa"}
+
+
+def klipler(n):
+    return [
+        Klip(f"konusma/{i}", f"w/{i}.wav", "konusma", "dev", 1.0, "a", "f", str(i), "l", {})
+        for i in range(n)
+    ]
+
+
+def ses_oku(klip):
+    ses = np.zeros(16000, dtype=np.float32)
+    ses[0] = int(klip.kaynak_id) + 1  # sahte model hangi klip olduğunu buradan bilir
+    return ses
+
+
+class SahteModel:
+    def __init__(self, patlayan=(), kesilen=None):
+        self.cagrilar, self.patlayan, self.kesilen = [], set(patlayan), kesilen
+
+    def transcribe(self, ses, **ayarlar):
+        no = int(ses[0]) - 1
+        if no < 0:  # ısınma veya kesilmiş ses
+            return iter([]), None
+        self.cagrilar.append(no)
+        if no == self.kesilen:
+            raise KeyboardInterrupt
+        if no in self.patlayan:
+            raise RuntimeError("patladı")
+        bolut = SimpleNamespace(
+            start=0.0, end=1.0, text=f" klip {no}", no_speech_prob=0.1, avg_logprob=-0.2, words=None
+        )
+        return iter([bolut]), None
+
+
+def calistir(klasor, model, n=5, sistem="ham", ozet=OZET, **kw):
+    cozulen = sistem_coz(sistem, SISTEMLER, {"temel": "ham"})
+    return kos(klipler(n), ozet, cozulen, "dev", klasor, lambda: model, ses_oku, ORTAM, **kw)
+
+
+def test_yarida_kesilen_kosu_her_klibi_tam_bir_kez_yazar(tmp_path):
+    with pytest.raises(KeyboardInterrupt):
+        calistir(tmp_path, SahteModel(kesilen=3))
+    with open(tmp_path / "cikti.jsonl", "a", encoding="utf-8") as dosya:
+        dosya.write('{"id": "konusma/3", "sis')  # yazarken ölmüş gibi yarım satır
+    model = SahteModel()
+    sonuc = calistir(tmp_path, model)
+    assert model.cagrilar == [3, 4]
+    ciktilar = ciktilari_oku(tmp_path / "cikti.jsonl")
+    assert [c.id for c in ciktilar] == [f"konusma/{i}" for i in range(5)]
+    assert ciktilar[4].metin == "klip 4"
+    assert len(sonuc["oturumlar"]) == 2 and sonuc["oturumlar"][1]["islenen"] == 2
+    assert sonuc["hatali_klip_sayisi"] == 0 and sonuc["bitis"]
+
+
+def test_klip_hatasi_yazilir_kosu_surer_ve_sonra_yeniden_denenir(tmp_path):
+    sonuc = calistir(tmp_path, SahteModel(patlayan={1}))
+    ciktilar = {c.id: c for c in ciktilari_oku(tmp_path / "cikti.jsonl")}
+    assert len(ciktilar) == 5 and sonuc["hatali_klip_sayisi"] == 1
+    assert ciktilar["konusma/1"].hata == "RuntimeError: patladı"
+    assert ciktilar["konusma/1"].metin == "" and ciktilar["konusma/2"].hata is None
+
+    model = SahteModel()
+    assert calistir(tmp_path, model)["hatali_klip_sayisi"] == 0
+    assert model.cagrilar == [1]
+    assert len(ciktilari_oku(tmp_path / "cikti.jsonl")) == 5
+
+
+def test_ayar_veya_klip_listesi_degisirse_reddeder_yeni_liste_eklenebilir(tmp_path):
+    calistir(tmp_path, SahteModel())
+    once = (tmp_path / "cikti.jsonl").read_bytes()
+    with pytest.raises(KosuHatasi, match="klip listesi konusma.jsonl"):
+        calistir(tmp_path, SahteModel(), ozet={"konusma.jsonl": "bbb"})
+    with pytest.raises(KosuHatasi, match="cozumleme"):
+        cozulen = sistem_coz("ham", SISTEMLER, None)
+        cozulen["cozumleme"]["beam_size"] = 1
+        kos(klipler(5), OZET, cozulen, "dev", tmp_path, SahteModel, ses_oku, ORTAM)
+    assert (tmp_path / "cikti.jsonl").read_bytes() == once
+
+    model = SahteModel()
+    sonuc = calistir(tmp_path, model, n=7, ozet=OZET | {"kisik.jsonl": "ccc"})
+    assert model.cagrilar == [5, 6] and sonuc["klip_sayisi"] == 7
+
+
+def test_vad_konusma_bulamazsa_model_cagrilmaz(tmp_path):
+    model = SahteModel()
+    calistir(tmp_path, model, sistem="silero", kesici=lambda ses, vad: [])
+    assert model.cagrilar == []
+    ciktilar = ciktilari_oku(tmp_path / "cikti.jsonl")
+    assert all(c.metin == "" and c.bolutler == [] and c.vad_konusma_s == 0 for c in ciktilar)
+    kayit = json.loads((tmp_path / "kosu.json").read_text(encoding="utf-8"))
+    assert kayit["vad"]["esik"] == 0.5
+
+
+def test_vad_bolut_zamanlari_asil_sese_cevrilir(tmp_path):
+    class Model:
+        def transcribe(self, ses, **ayarlar):
+            assert ayarlar["vad_filter"] is False
+            bolut = SimpleNamespace(
+                start=0.0, end=0.25, text=" a", no_speech_prob=0.1, avg_logprob=-0.2, words=None
+            )
+            return iter([bolut] if len(ses) == 8000 else []), None
+
+    calistir(
+        tmp_path, Model(), n=1, sistem="silero", kesici=lambda s, v: [{"start": 8000, "end": 16000}]
+    )
+    (cikti,) = ciktilari_oku(tmp_path / "cikti.jsonl")
+    assert (cikti.bolutler[0].bas, cikti.bolutler[0].son) == (0.5, 0.75)
+    assert cikti.vad_konusma_s == 0.5
+
+
+def test_sistem_adlari():
+    secim = {
+        "temel": "ham_serbest",
+        "ham_serbest_zaman_damgasi": False,
+        "silero_ayarli": {"esik": 0.7, "en_az_konusma_ms": 250},
+    }
+
+    def coz(ad):
+        return sistem_coz(ad, SISTEMLER, secim)
+
+    ham = coz("ham")
+    assert ham["cozumleme"]["suppress_blank"] and not ham["cozumleme"]["without_timestamps"]
+    assert ham["cozumleme"]["no_speech_threshold"] is None
+    assert coz("ham_serbest")["cozumleme"] == coz("ham_serbest_damgasiz")["cozumleme"]
+    assert coz("yerlesik")["cozumleme"]["no_speech_threshold"] == 0.6
+    assert coz("yerlesik")["cozumleme"]["suppress_blank"] is False
+    assert coz("silero_ayarli")["vad"] == coz("silero_e70_k250")["vad"]
+    assert coz("silero_e50_k0")["sistem"] == "silero"
+    assert coz("ten_e90_k0")["vad"]["tur"] == "ten"
+    assert coz("mubit")["model"] == "mubit"
+    for ad in ("kelime", "silero_kelime", "yok_boyle"):
+        with pytest.raises(KosuHatasi):
+            coz(ad)
+    with pytest.raises(KosuHatasi, match="secim.toml"):
+        sistem_coz("silero", SISTEMLER, None)

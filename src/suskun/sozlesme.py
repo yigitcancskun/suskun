@@ -116,7 +116,8 @@ class Klip:
         _sart(
             "\\" not in self.yol
             and not PurePosixPath(self.yol).is_absolute()
-            and not PureWindowsPath(self.yol).drive,
+            and not PureWindowsPath(self.yol).drive
+            and ".." not in self.yol.split("/"),
             f"yol: data/ klasörüne göre, '/' ayraçlı olmalı, gelen {self.yol!r}",
         )
         _sayi(self.sure_s, "sure_s")

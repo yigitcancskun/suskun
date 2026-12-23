@@ -123,6 +123,8 @@ def test_bolutte_eksik_alan_reddedilir():
         {"yol": "C:/x.wav"},
         {"yol": "/x.wav"},
         {"yol": "wav\\x.wav"},
+        {"yol": "../x.wav"},
+        {"yol": "wav/../../x.wav"},
         {"sure_s": 0},
         {"sure_s": 30.01},
         {"sure_s": "4"},

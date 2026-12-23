@@ -20,6 +20,7 @@ import numpy as np
 
 from suskun import karar as karar_modulu
 from suskun.karar import KararYok
+from suskun.kosucu import KosuHatasi, model_kaydi, sistem_coz, toml_oku
 from suskun.metin import filtrele, liste_oku, normallestir
 from suskun.olcum import (
     Olcum,
@@ -67,6 +68,28 @@ ACIKLAMALAR = {
 }
 
 
+class AyarFarki(KararYok):
+    """Koşu, beklenen model, çözümleme veya VAD ayarıyla yapılmamış."""
+
+
+def alan_farklari(kayit: dict, beklenen: dict) -> list[str]:
+    """Farklı alanlar, `cozumleme.beam_size: 1 (beklenen 5)` biçiminde."""
+    farklar = []
+    for alan, b in beklenen.items():
+        k = kayit[alan]
+        if k == b:
+            continue
+        if isinstance(k, dict) and isinstance(b, dict):
+            farklar += [
+                f"{alan}.{ad}: {k.get(ad)!r} (beklenen {b.get(ad)!r})"
+                for ad in sorted(k.keys() | b.keys())
+                if k.get(ad) != b.get(ad)
+            ]
+        else:
+            farklar.append(f"{alan}: {k!r} (beklenen {b!r})")
+    return farklar
+
+
 class Depo:
     """Klip listeleri, koşu klasörleri ve ayar dosyaları."""
 
@@ -90,6 +113,21 @@ class Depo:
     def klasor(self, bolme: str, sistem: str) -> Path:
         return self.kok / "runs" / "asama1" / bolme / sistem
 
+    def ayar_denetle(self, ad: str, sistem: str, kayit: dict) -> None:
+        """Kayıttaki model, çözümleme ve VAD, koşucunun bu ad için kuracağıyla aynı olmalı."""
+        sistemler = toml_oku(self.kok / "configs" / "sistemler.toml")
+        try:
+            cozulen = sistem_coz(sistem, sistemler, secim_oku(self))
+        except KosuHatasi as hata:
+            raise AyarFarki(f"{ad}: beklenen ayar kurulamadı: {hata}") from hata
+        beklenen = {
+            "model": model_kaydi(sistemler["model"][cozulen["model"]]),
+            "cozumleme": cozulen["cozumleme"],
+            "vad": cozulen["vad"],
+        }
+        if farklar := alan_farklari(kayit, beklenen):
+            raise AyarFarki(f"{ad}: ayar farklı: {'; '.join(farklar)}")
+
     def kosu(self, bolme: str, sistem: str) -> tuple[dict, dict[str, Cikti]]:
         """Koşuyu okur; eksik, hatalı veya başka listelerle yapılmışsa `KararYok`."""
         klasor = self.klasor(bolme, sistem)
@@ -100,6 +138,7 @@ class Depo:
             kayit, ciktilar = kosu_klasoru_oku(klasor)
         except (SozlesmeHatasi, OSError) as hata:
             raise KararYok(f"{ad}: {hata}") from hata
+        self.ayar_denetle(ad, sistem, kayit)
         if kayit["durum"] != "bitti":
             raise KararYok(f"{ad}: koşu bitmemiş")
         beklenen = self.hiz_klipleri() if bolme == "hiz" else self.bolme(bolme)
@@ -240,9 +279,14 @@ def test_metinleri(depo: Depo, secim: dict) -> dict[str, dict[str, str]]:
 
 
 def maliyet(depo: Depo, sistem: str) -> dict | None:
-    """Hız (gerçek zaman oranı) ve GPU belleği; `hiz` koşusu yoksa veya bozuksa `None`."""
+    """Hız (gerçek zaman oranı) ve GPU belleği; `hiz` koşusu yoksa veya bozuksa `None`.
+
+    Başka ayarla yapılmış `hiz` koşusu yok sayılmaz, raporu durdurur.
+    """
     try:
         kayit, ciktilar = depo.kosu("hiz", sistem)
+    except AyarFarki:
+        raise
     except KararYok:
         return None
     oranlar = [

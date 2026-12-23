@@ -409,6 +409,16 @@ def toml_oku(yol: Path) -> dict:
         return tomllib.load(dosya)
 
 
+def model_kaydi(tanim: dict) -> dict:
+    """`kosu.json`'daki `model` alanı."""
+    return {
+        "ad": tanim["depo"],
+        "commit": tanim["commit"],
+        "yerel_yol": tanim["klasor"] if tanim.get("cevrilmis") else None,
+        "hesap_turu": "float16",
+    }
+
+
 def model_klasoru(tanim: dict) -> Path:
     klasor = KOK / tanim["klasor"]
     if (klasor / "model.bin").exists():
@@ -466,12 +476,7 @@ def main(argumanlar=None) -> None:
         tanim = sistemler["model"][sistem["model"]]
         yol = model_klasoru(tanim)
         ortam = {
-            "model": {
-                "ad": tanim["depo"],
-                "commit": tanim["commit"],
-                "yerel_yol": tanim["klasor"] if tanim.get("cevrilmis") else None,
-                "hesap_turu": "float16",
-            },
+            "model": model_kaydi(tanim),
             "gpu": kart.bilgi(),
             "ortam": {
                 "isletim_sistemi": platform.platform(),

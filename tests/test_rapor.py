@@ -16,9 +16,20 @@ with open(ORNEK / "ciktilar.toml", "rb") as dosya:
     CIKTILAR = tomllib.load(dosya)
 
 
+# Koşular bu seçimle yapılmış sayılır; örnek verinin seçtiği ayarlarla aynıdır.
+KURULUS_SECIMI = {
+    "temel": "ham",
+    "ham_serbest_zaman_damgasi": True,
+    "mubit_zaman_damgasi": True,
+    "silero_ayarli": {"esik": 0.5, "en_az_konusma_ms": 0},
+}
+
+
 def kosu_kur(kok, bolme, sistem, metinler=None, **degisen):
     """`metinler` dışındaki kliplerde çıktı referanstır."""
     depo = rapor.Depo(kok)
+    sistemler = kosucu.toml_oku(kok / "configs" / "sistemler.toml")
+    cozulen = kosucu.sistem_coz(sistem, sistemler, KURULUS_SECIMI)
     klipler = depo.hiz_klipleri() if bolme == "hiz" else depo.bolme(bolme)
     ciktilar = []
     isinma = {k.id for k in klipler[: rapor.HIZ_ISINMA]} if bolme == "hiz" else set()
@@ -31,15 +42,9 @@ def kosu_kur(kok, bolme, sistem, metinler=None, **degisen):
         "sozlesme_surumu": 1, "sistem": sistem, "bolme": bolme, "durum": "bitti",
         "baslangic": "2026-01-01T00:00:00+00:00", "bitis": "2026-01-01T00:01:00+00:00",
         "oturum_sayisi": 1,
-        "model": {"ad": "m", "commit": "c", "yerel_yol": None, "hesap_turu": "float16"},
-        "cozumleme": {
-            "language": "tr", "task": "transcribe", "beam_size": 5, "temperature": 0,
-            "condition_on_previous_text": False, "compression_ratio_threshold": None,
-            "no_speech_threshold": None, "log_prob_threshold": None,
-            "hallucination_silence_threshold": None, "suppress_blank": True,
-            "suppress_tokens": [-1], "without_timestamps": False, "word_timestamps": False,
-        },
-        "vad": None,
+        "model": kosucu.model_kaydi(sistemler["model"][cozulen["model"]]),
+        "cozumleme": cozulen["cozumleme"],
+        "vad": cozulen["vad"],
         "manifestler": [
             {"kume": kume, "yol": f"manifest/{kume}.jsonl", "sha256": sha,
              "klip_sayisi": sum(k.kume == kume for k in klipler)}
@@ -205,5 +210,54 @@ def test_bozuk_kosuda_karar_uretilmez(kok, bozma, mesaj):
     secim(kok)
     bozma(kok)
     with pytest.raises(SystemExit, match=f"Karar üretilmedi.*{mesaj}"):
+        rapor.main(["karar", "--kok", str(kok)])
+    assert not (kok / "reports").exists()
+
+
+def kaydi_degistir(kok, sistem, degistir, bolme="test"):
+    yol = kok / "runs" / "asama1" / bolme / sistem / "kosu.json"
+    kayit = json.loads(yol.read_text(encoding="utf-8"))
+    degistir(kayit)
+    yol.write_text(json.dumps(kayit), encoding="utf-8")
+
+
+def isin_bir(kok):
+    kaydi_degistir(kok, "silero_ayarli", lambda k: k["cozumleme"].update(beam_size=1))
+
+
+def mubit_modeli(kok):
+    sistemler = kosucu.toml_oku(kok / "configs" / "sistemler.toml")
+    mubit = kosucu.model_kaydi(sistemler["model"]["mubit"])
+    kaydi_degistir(kok, "ham", lambda k: k.update(model=mubit))
+
+
+def esik_degisti(kok):
+    yol = kok / "configs" / "secim.toml"
+    metin = yol.read_text(encoding="utf-8")
+    assert "esik = 0.5\n" in metin
+    yol.write_text(metin.replace("esik = 0.5\n", "esik = 0.7\n"), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("bozma", "mesaj"),
+    [
+        (isin_bir, r"test/silero_ayarli: ayar farklı: cozumleme\.beam_size: 1 \(beklenen 5\)"),
+        (mubit_modeli, r"test/ham: ayar farklı: model\.ad: 'MubitLabs/"),
+        (esik_degisti, r"test/silero_ayarli: ayar farklı: .*vad\.esik: 0\.5 \(beklenen 0\.7\)"),
+        (
+            lambda k: kaydi_degistir(k, "ham", lambda x: x["cozumleme"].update(beam_size=1), "hiz"),
+            r"hiz/ham: ayar farklı: cozumleme\.beam_size",
+        ),
+        (
+            lambda k: kaydi_degistir(k, "ham", lambda x: x["cozumleme"].update(beam_size=1), "dev"),
+            r"dev/ham: ayar farklı: cozumleme\.beam_size",
+        ),
+    ],
+)
+def test_baska_ayarla_yapilmis_kosuda_karar_uretilmez(kok, bozma, mesaj):
+    secim(kok)
+    secim(kok)
+    bozma(kok)
+    with pytest.raises(SystemExit, match=f"Karar üretilmedi: {mesaj}"):
         rapor.main(["karar", "--kok", str(kok)])
     assert not (kok / "reports").exists()

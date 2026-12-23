@@ -1,6 +1,6 @@
-# Ek ölçüm 1: iki hazır çözüm birlikte (sürüm 2, 24 Aralık 2026)
+# Ek ölçüm 1: iki hazır çözüm birlikte (sürüm 3, 24 Aralık 2026)
 
-> **Bu ölçüm, birinci aşamanın sonuçları görüldükten sonra tasarlandı.** Birinci aşamanın kararını değiştirmez. Aşağıdaki seçim kuralları ve karar koşulları, bu ölçümün koşularından önce sabitlenir. Sürüm 2 de yeni kayıtlarda hiçbir model çalıştırılmadan önce yazıldı; ne değiştiği [bölüm 10](#10-değişiklikler)'dadır.
+> **Bu ölçüm, birinci aşamanın sonuçları görüldükten sonra tasarlandı.** Birinci aşamanın kararını değiştirmez. Aşağıdaki seçim kuralları ve karar koşulları, bu ölçümün koşularından önce sabitlenir. Sürüm 2 ve 3 de yeni kayıtlarda hiçbir model çalıştırılmadan önce yazıldı; ne değiştiği [bölüm 10](#10-değişiklikler)'dadır.
 
 Terimler, ölçüler ve ortak ayarlar için [tasarım belgesine](tasarim.md) bakın. Bu belge yalnızca farkları anlatır.
 
@@ -60,6 +60,8 @@ Birinci aşamanın klipleri de FSD50K'nın `eval` bölümündendir. Aynı bölü
 - Etiketler ve klip bilgileri [FSD50K](https://zenodo.org/records/4060432) kaydındandır: `FSD50K.ground_truth.zip` (md5 `ca27382c195e37d2269c4c866dd73485`) içindeki `eval.csv` ve `FSD50K.metadata.zip` (md5 `b9ea0c829a411c1d42adb9da539ed237`) içindeki `eval_clips_info_FSD50K.json`.
 - Sesler `Fhrozen/FSD50k` deposundan tek tek indirilir: commit `ccf1acaff12f3f4a4c10052dddafbb6d22152c9b`, yol `clips/eval/<fname>.wav`. Kayıtlar 44,1 kHz'dir ve `faster_whisper.audio.decode_audio` ile 16 kHz'e çevrilir.
 
+**Ses düzeyi:** 16 kHz'e çevrilen her müzik, gürültü ve beden klibi, en yüksek örneği 0,707 (−3 dBFS) olacak şekilde ölçeklenir. En yüksek örneği 0 olan klibe dokunulmaz. Bunun nedeni, birinci aşamanın 1.168 klibinin kaynağında zaten bu düzeye getirilmiş olması ve ses düzeyinin VAD'ın kararını değiştirmesidir; eşitlenmezse yeni oran yalnızca ses kısık olduğu için düşük çıkabilir. MediaSpeech kayıtlarına uygulanmaz.
+
 **Atılan klipler**
 1. Birinci aşamanın `gercek_ses` listesindeki klipler (`dev` ve `test`) ve o klipleri yükleyen kişilerin bütün klipleri. Aynı kişinin kayıtları birbirine benzeyebilir.
 2. Lisansı CC0 veya CC BY olmayanlar. Lisans adresinde `/zero/` ya da `/licenses/by/` geçmelidir.
@@ -95,7 +97,7 @@ Müzik havuzu 316 klip olduğu için grup başına 300 klip alındı.
 
 - Dosya: `https://www.openslr.org/resources/108/TR.tgz`, 618.578.461 bayt, sha256 `c3f8aeebe085553d9fa0baf2fed25613b3d80f07b4d6665e88e0610250fc5b3c`. İçinde 2.513 FLAC ve metin çifti vardır.
 - Uzantısız dosya adının `sha1` değeri en küçük olan 500 çift alınır. `kaynak` alanı `mediaspeech`, `kaynak_id` dosya adıdır.
-- Metinlerde sayılar yazıyla geçer ve bazı kayıtlar cümlenin ortasında kesilir. WER bu yüzden olduğundan yüksek görünür; yalnızca `ham`a göre farkı yorumlanır.
+- Metinlerde sayılar yazıyla geçer ve bazı kayıtlar cümlenin ortasında kesilir. WER bu yüzden olduğundan yüksek görünür; yalnızca sistemler arasındaki fark yorumlanır.
 
 ### 4.3 Klip listeleri
 
@@ -174,12 +176,23 @@ Aşağıdaki koşulların hepsi tutarsa kod `BIRLIKTE_DAHA_IYI` olur:
 
 - Mubit'in hangi konuşmasız seslerle eğitildiği açıklanmadı. Yeni klipler de FSD50K'dan geldiği için, eğitimde bu kaynağın kullanılmış olma kuşkusu tam kalkmaz.
 - Klipler dinlenmedi; konuşma içermedikleri etiketlere ve açıklamalara dayanır.
-- Söylenen kalıplar yine yapay sesle ölçülür. MediaSpeech'in 2.513 kaydından yalnızca 18'inde böyle bir kalıp geçiyor, bu da oran vermeye yetmez.
+- Söylenen kalıplar yine yapay sesle ölçülür. Tasarım belgesinin Ek A'sındaki 25 kalıp tam kelime dizisi olarak arandığında MediaSpeech'in 2.513 kaydından yalnızca 8'inde, seçilen 500 kayıttan 2'sinde bulundu; bu, oran vermeye yetmez.
 - 30 saniyeden uzun kayıt ve fısıltı ölçülmez.
 - `silero_mubit`in hızı ve bellek kullanımı ölçülmez.
 - Uydurma oranlarının yanındaki aralıklar klipleri bağımsız sayar. MediaSpeech kayıtlarının hangi videodan geldiği de bilinmiyor; bu yüzden WER farkının aralığı olduğundan dar olabilir.
+- Yeni kliplerin ikisi, yükleyicileri farklı olsa da eski kliplere çok benziyor ve büyük olasılıkla aynı kaydın yeniden yüklenmiş halleridir: `music_328666` (eski `music_15752`) ve `music_255115` (eski `music_256587` ve `music_329110`). Seçim kuralı değiştirilmedi, ikisi de listede kaldı.
+- `gercek_ses` ve beden kliplerinin ses düzeyi eşitlendi. Eşitlenmemiş gerçek kayıtlarda uydurma oranı farklı olabilir; ayrıntısı tasarım belgesinin 11.6 bölümündedir.
 
 ## 10. Değişiklikler
+
+**Sürüm 3 (24 Aralık 2026).** Koşulardan önceki son denetimden sonra yazıldı; yeni kayıtlarda yine hiçbir model çalıştırılmamıştı. Karar kuralı, klipler ve sistemler değişmedi.
+
+| Konu | Sürüm 2 | Sürüm 3 |
+|---|---|---|
+| Ses düzeyi | Klipler özgün düzeyinde kalıyordu; eski kliplerin eşitlenmiş olduğu fark edilmemişti | Müzik, gürültü ve beden kliplerinin tepesi 0,707'ye eşitlenir |
+| MediaSpeech'te kalıp sayısı | 18 (kelime kökleri aranmıştı, "teşekkürlerimizi" gibi biçimler de sayılıyordu) | 8 (25 kalıp tam kelime dizisi olarak arandı) |
+| WER'in yorumu | Yalnızca `ham`a göre fark | Sistemler arasındaki fark; 2. koşul `silero_ayarli`yı da kullanıyor |
+| Sınırlar | – | İki benzer klip ve ses düzeyi eklendi |
 
 **Sürüm 2 (24 Aralık 2026).** Kod ve tanım, koşulardan önce ölçümü yazmayan biri tarafından denetlendi. Bu sürüm yazılırken yeni kayıtlarda hiçbir model çalıştırılmamıştı; `silero_mubit` yalnızca birinci aşamanın 8 `dev` klibinde, çalışıp çalışmadığı görülsün diye denenmişti.
 

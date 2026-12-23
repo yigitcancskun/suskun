@@ -1,4 +1,4 @@
-# Suskun: tasarım belgesi (sürüm 11, 24 Aralık 2026)
+# Suskun: tasarım belgesi (sürüm 12, 24 Aralık 2026)
 
 Bu belge neyin, neden ve nasıl ölçüleceğini anlatır; kod içermez. Kararlar ve sınırlar, ölçüm koşulmadan önce burada sabitlenir.
 
@@ -417,7 +417,7 @@ Tek sayfalık demo: aynı ses kaydı, solda ham Whisper, sağda Suskun. Ziyaret�
 
 ## 11. Sonradan düzeltilenler
 
-Birinci aşamanın sonuçları 24 Aralık 2026'da görüldü. Aşağıdaki düzeltmeler aynı gün, sonuçlardan sonra yapıldı. Hiçbiri karar kuralını, sınırları, klip listelerini veya raporlanan sayıları değiştirmez. Tablo sürüm 10'un düzeltmelerini gösterir; sürüm 11 yalnızca sonucun sınıra yakınlığını anlatan [bölüm 11.5](#115-sonucun-5-sınırına-yakınlığı)'i ekledi.
+Birinci aşamanın sonuçları 24 Aralık 2026'da görüldü. Aşağıdaki düzeltmeler aynı gün, sonuçlardan sonra yapıldı. Hiçbiri karar kuralını, sınırları, klip listelerini veya raporlanan sayıları değiştirmez. Tablo sürüm 10'un düzeltmelerini gösterir; sürüm 11 sonucun sınıra yakınlığını anlatan [bölüm 11.5](#115-sonucun-5-sınırına-yakınlığı)'i, sürüm 12 ses düzeyini anlatan [bölüm 11.6](#116-ses-düzeyi)'yı ekledi.
 
 | Konu | Sürüm 9'da yazan | Sürüm 10'daki düzeltme |
 |---|---|---|
@@ -474,6 +474,24 @@ Karar kuralı klipleri bağımsız sayan Wilson aralığını kullanır ve bu, �
 - Bootstrap değerleri 200.000 tekrarla hesaplandı. 1.000 tekrarda yüzdelik sınır rastgeleliğe bağlı olarak yaklaşık ±0,1 puan oynar; sınıra bu kadar yakınken az tekrar yanıltabilir.
 
 **Sonuca etkisi:** İki kod da ikinci aşamayı kendiliğinden başlatmaz. Kodların ayrıştığı durumda seçim zaten proje sahibinindir. Güvenle söylenebilen şudur: `silero_ayarli` uydurmayı %96,1'den %3,5'e indirdi ve gerçek oranın üst sınırı %5 dolayındadır.
+
+### 11.6 Ses düzeyi
+
+Kaynak kıyas setindeki 1.168 `gercek_ses` klibinin hepsinin en yüksek örneği 0,707'dir (−3 dBFS); yani klipler aynı tepe düzeyine getirilmiştir. Bu, sonuçlardan sonra fark edildi. Birinci aşamanın uydurma oranları bu yüzden **düzeyi eşitlenmiş seslere** aittir. Eşitlenmemiş gerçek kayıtlarda oran farklı, `silero_ayarli` için büyük olasılıkla daha düşük olabilir.
+
+Etkisini görmek için 422 klibin FSD50K'daki özgün dosyası, `silero_ayarli`nın VAD'ıyla denendi:
+
+| Eşitlenmiş seste | Klip | Özgün düzeyde konuşma bulunan |
+|---|---:|---:|
+| Konuşma bulunan | 36 | 26 |
+| Konuşma bulunmayan | 386 | 0 |
+
+**Tahmin:** Özgün düzeyde `silero_ayarli`nın K'si 33 klipten yaklaşık 24'e (%3,5'ten %2,5'e), K_tüm'ü 35'ten yaklaşık 25'e inerdi. Bu bir ölçüm değildir:
+- Konuşma bulunmayan 913 `test` klibinin yalnızca 319'una bakıldı.
+- Özgün düzeyde modelin aynı metinleri üreteceği varsayıldı.
+- `ham` ve `mubit` için etki ölçülmedi.
+
+Karar eşitlenmiş seslerle verildi ve bu tahmin kararı değiştirmek için kullanılmaz. Eşitleme yalnızca `gercek_ses` kümesindedir: `kuyruk` ve `sentetik_gurultu` düzeyleri bölüm 4'te ayrıca belirlenmiştir, `konusma` kayıtları özgün düzeyindedir. Ek ölçümde yeni konuşmasız klipler, karşılaştırılabilir kalsınlar diye aynı düzeye getirilir.
 
 ## Ek A. Seslendirilecek 40 cümle (`configs/cumleler.txt`)
 

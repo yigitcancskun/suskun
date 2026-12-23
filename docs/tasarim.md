@@ -1,6 +1,8 @@
-# Suskun: tasarım belgesi (sürüm 9, 23 Aralık 2026)
+# Suskun: tasarım belgesi (sürüm 10, 24 Aralık 2026)
 
 Bu belge neyin, neden ve nasıl ölçüleceğini anlatır; kod içermez. Kararlar ve sınırlar, ölçüm koşulmadan önce burada sabitlenir.
+
+Birinci aşamanın `test` koşularından önceki son sürüm 9'dur. Sonuçlar görüldükten sonra değişen her şey [bölüm 11](#11-sonradan-düzeltilenler)'de yazılıdır; karar kuralı ve sınırlar değişmedi.
 
 ## 1. Ne yapıyoruz, ne zaman dururuz
 
@@ -74,17 +76,17 @@ Zaman damgası açıkken boş yanıt en az bir damga içerdiği için iki engel 
 - **Hız ve bellek ayrı koşuda ölçülür** (`--bolme hiz`): `konusma` testinin kimliğe göre ilk 105 klibi, ilk 5'i ısınma. Doğruluk koşuları kart meşgulken yapılabilir ve yarıda kalıp sürebilir; hız koşusu yapamaz. Koşucu, model yüklenmeden önce 5 saniye boyunca karta bakar. Toplam kullanım 2000 MiB'yi veya ortalama yük %10'u aşıyorsa ölçmeyi reddeder. (Geliştirme bilgisayarında kart boşken masaüstü yaklaşık 1330 MiB kullanıyor.) Hız koşusu sürerken kartı kullanan başka iş başlatılmaz.
 - `kelime` ve `silero_kelime` GPU'da koşulmaz; `rapor` bunları hesaplar ve hız ile bellek için dayandıkları sistemin değerini gösterir.
 - **TEN VAD** yalnızca ölçülür, ürüne konmaz. Lisansı Apache 2.0'a ek koşul getiriyor: Agora'nın ürünleriyle rekabet eden kullanım yasak. Windows'ta Python desteği belgelerinde çelişkili. İki kurulum yolu (git ile kurulum, hazır DLL) da çalışmazsa rapora "ölçülemedi" yazılır ve iş beklemez.
-- **Mubit** en güçlü rakip olabilir, bu yüzden VAD'lar gibi ona da `dev`'de ayar seçme hakkı verilir. İlk aday kullanıcının kütüphaneyi olduğu gibi kullandığı durumu, ikincisi modeli yayımlayanın önerisini temsil eder. Lisansı Apache 2.0. Kartında veri kümesi olarak FLEURS yazıyor ve hangi bölümün kullanıldığı belirtilmiyor; bu yüzden FLEURS üzerindeki WER'i iyimser olabilir. Rapora not düşülür.
+- **Mubit** en güçlü rakip olabilir, bu yüzden VAD'lar gibi ona da `dev`'de ayar seçme hakkı verilir. İlk aday kullanıcının kütüphaneyi olduğu gibi kullandığı durumu, ikincisi modeli yayımlayanın önerisini temsil eder. Lisansı Apache 2.0. Kartında veri kümesi olarak FLEURS yazıyor ve hangi bölümün kullanıldığı belirtilmiyor; bu yüzden FLEURS üzerindeki WER'i iyimser olabilir. Rapora not düşülür. *Sürüm 10: Aynı kuşku uydurma oranı için de geçerlidir, bölüm 11'e bakın.*
 - **Melati alınmadı.** Lisansı ticari kullanıma kapalı ve temeli Large V3, yani bizim için alternatif değil. Yayımlanmış sonuçları 2. aşamada kaynak olarak kullanılır.
 - **Hallucination Space Projection** 1. aşamada yok.
 
 ## 4. Test kayıtları
 
-Hepsi 16 kHz, tek kanal, 16 bit WAV ve en fazla 30 saniye. `dev` yalnızca ayar seçmek için, `test` yalnızca karar için kullanılır.
+Hepsi 16 kHz, tek kanal, 16 bit WAV ve en fazla 30 saniye. *Sürüm 10: Sonuçlar daha uzun kayıtlara taşınamaz, bölüm 11'e bakın.* `dev` yalnızca ayar seçmek için, `test` yalnızca karar için kullanılır.
 
 | Küme | Kaynak | `dev` | `test` | Neyi ölçer |
 |---|---|---:|---:|---|
-| `gercek_ses` | Scicom `nonspeech`: 583 müzik, 585 gürültü; FSD50K, CC BY 4.0 | ~234 | ~934 | Uydurma (ana ölçü) |
+| `gercek_ses` | Scicom `nonspeech`: 583 müzik, 585 gürültü; FSD50K, lisansı klibe göre değişir (bölüm 11) | ~234 | ~934 | Uydurma (ana ölçü) |
 | `kuyruk` | FLEURS cümlesi + 10 sn konuşmasız ses | 100 | 400 | Konuşma bitince uydurma |
 | `sentetik_gurultu` | Üretilir | 36 | 72 | Uydurma (yan ölçü) |
 | `sessizlik` | Dijital sıfır: 1, 2, 5, 10, 20, 30 sn | – | 6 | Yalnız liste, oran verilmez |
@@ -411,7 +413,47 @@ B, A2 ve A3'ü beklemez; `tests/ornek/` altında kendi yazdığı küçük klip 
 
 ## 10. Üçüncü aşama (taslak)
 
-Tek sayfalık demo: aynı ses kaydı, solda ham Whisper, sağda Suskun. Ziyaretçi önce fan sesini, sonra "Abone olmayı unutmayın" cümlesinin söylendiği kaydı dinler. Bu iki kayıt projenin bütün iddiasını anlatır. Ekran tasarımı gerçek sonuçlar gelince yapılacak.
+Tek sayfalık demo: aynı ses kaydı, solda ham Whisper, sağda Suskun. Ziyaretçi önce fan sesini, sonra "Abone olmayı unutmayın" cümlesinin söylendiği kaydı dinler. Bu iki kayıt projenin bütün iddiasını anlatır. Demoda yalnızca CC0 veya CC BY lisanslı ses kullanılır; CC BY seslerde yükleyicinin adı ve kaynak bağlantısı gösterilir. Ekran tasarımı gerçek sonuçlar gelince yapılacak.
+
+## 11. Sonradan düzeltilenler
+
+Birinci aşamanın sonuçları 24 Aralık 2026'da görüldü. Aşağıdaki düzeltmeler aynı gün, sonuçlardan sonra yapıldı. Hiçbiri karar kuralını, sınırları, klip listelerini veya raporlanan sayıları değiştirmez.
+
+| Konu | Sürüm 9'da yazan | Sürüm 10'daki düzeltme |
+|---|---|---|
+| `gercek_ses` lisansı | CC BY 4.0 | Bu, veri kümesinin bütününün lisansıdır. Kliplerin kendi lisansları farklıdır. |
+| Kayıt süresi | En fazla 30 saniye | Sınırın anlamı eklendi: uzun kayıt ölçülmedi. |
+| Mubit | FLEURS'teki WER'i iyimser olabilir | Uydurma oranı da iyimser olabilir. |
+| Demo | Lisans koşulu yoktu | Yalnızca CC0 ve CC BY klipler kullanılır. |
+
+### 11.1 Kliplerin lisansları
+
+`gercek_ses` kümesindeki 1.168 klibin (`dev` ve `test` birlikte) FSD50K kayıtlarındaki lisansları:
+
+| Lisans | Klip |
+|---|---:|
+| CC0 1.0 | 537 |
+| CC BY 3.0 | 421 |
+| CC BY-NC 3.0 | 163 |
+| CC Sampling+ 1.0 | 47 |
+
+- Ses dosyaları depoya girmediği ve dağıtılmadığı için ölçüm etkilenmez.
+- Klip listelerindeki `lisans` alanında "CC BY 4.0" yazmaya devam eder. Listeler değişirse sha256 değerleri de değişir ve birinci aşamanın koşularıyla bağı kopar. Klibin gerçek lisansı için bu bölüm ve FSD50K'nın kendi kayıtları geçerlidir.
+- `kuyruk` kümesindeki konuşmasız sesler de bu kliplerden gelir, aynı kural onlar için de geçerlidir.
+
+### 11.2 Uzun kayıtlar
+
+Bütün kayıtlar en fazla 30 saniyedir, yani Whisper'ın tek seferde işlediği pencereye sığar. Daha uzun kayıtlar art arda pencerelere bölünür ve pencere sınırlarında başka hatalar çıkabilir. Bu ölçülmedi. Sonuçlar kısa kayıtlar için geçerlidir; uzun video altyazısı hakkında bir şey söylemez.
+
+### 11.3 Mubit'in eğitim verisi
+
+Model kartı 24 Aralık 2026'da yeniden okundu:
+- Eğitim verisi olarak yalnızca FLEURS'ün adı geçiyor. Modelin hangi konuşmasız seslerle eğitildiği yazmıyor. FSD50K kullanıldıysa `gercek_ses`teki uydurma oranı da iyimserdir.
+- Dil listesinde İngilizce, İspanyolca, Fransızca ve Çince var, Türkçe yok. Buradaki Türkçe sonuçlar yayımlayanın iddiası değil, bu projenin ölçümüdür.
+
+### 11.4 Ek ölçüm
+
+Sonuçlar görüldükten sonra, `silero_ayarli` ile `mubit`in birlikte çalıştırılmasını yeni kayıtlarda sınayan ayrı bir ölçüm tasarlandı. Tanımı [ek ölçüm belgesindedir](ek1.md). Birinci aşamanın kararını değiştirmez.
 
 ## Ek A. Seslendirilecek 40 cümle (`configs/cumleler.txt`)
 
@@ -431,6 +473,7 @@ Liste kapalıdır. `dev` çıktılarında görülen başka ses adları, `test` k
 - [Calm-Whisper, arXiv 2505.12969](https://arxiv.org/abs/2505.12969)
 - [How to Reduce Whisper Hallucination, arXiv 2609.32560](https://arxiv.org/abs/2609.32560)
 - [Scicom kıyas seti](https://huggingface.co/datasets/Scicom-intl/Whisper-Hallucination)
+- [FSD50K](https://zenodo.org/records/4060432)
 - [Mubit AntiHallucination](https://huggingface.co/MubitLabs/Mubit-Whisper-Large-v3-Turbo-AntiHallucination)
 - [TEN VAD lisansı](https://github.com/TEN-framework/ten-vad/blob/main/LICENSE)
 - [faster-whisper](https://github.com/SYSTRAN/faster-whisper)

@@ -254,3 +254,12 @@ def test_ayni_fleurs_cumlesi_iki_bolmede_olamaz():
     b = Klip.sozlukten(klip_sozlugu(id="konusma/2", bolme="test"))
     with pytest.raises(SozlesmeHatasi, match="cümle kimliği"):
         bolmeleri_dogrula([a, b])
+
+
+@pytest.mark.parametrize(
+    "degisen", [{"son": -0.1}, {"no_speech_prob": 1.01}, {"no_speech_prob": -0.01}]
+)
+def test_gecersiz_bolut_reddedilir(degisen):
+    bolut = cikti_sozlugu()["bolutler"][0] | degisen
+    with pytest.raises(SozlesmeHatasi, match="bolut"):
+        Cikti.sozlukten(cikti_sozlugu(bolutler=[bolut]))

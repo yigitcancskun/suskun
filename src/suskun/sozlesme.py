@@ -161,6 +161,8 @@ class Bolut:
     def __post_init__(self):
         for ad in ("bas", "son", "no_speech_prob", "avg_logprob"):
             _sayi(getattr(self, ad), f"bolut.{ad}")
+        _sart(self.son >= self.bas, f"bolut: son ({self.son}) bas'tan ({self.bas}) küçük")
+        _sart(0 <= self.no_speech_prob <= 1, "bolut.no_speech_prob: 0-1 arasında olmalı")
         _metin(self.metin, "bolut.metin", bos_olabilir=True)
 
     @classmethod

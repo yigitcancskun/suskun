@@ -140,7 +140,6 @@ def test_bolutte_eksik_alan_reddedilir():
         {"ek": {"cumle_no": "3"}},
         {"ek": {"ebeveyn": "konusma/2"}},
         {"kume": "sessizlik", "id": "sessizlik/1"},  # referans dolu
-        {"kume": "gercek_ses", "id": "gercek_ses/1", "referans": "", "kaynak": "FSD50K"},
         {"kaynak_id": ""},
         {"referans": ""},
         {"referans": "  "},
@@ -297,3 +296,12 @@ def test_yazma_yarida_kesilince_eski_dosya_kalir(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="disk doldu"):
         klipleri_yaz(yol, [Klip.sozlukten(klip_sozlugu(id="konusma/2"))])
     assert yol.read_bytes() == eski
+
+
+def test_gercek_ses_kaynagi_tam_olarak_fsd50k():
+    gecerli = klip_sozlugu(
+        kume="gercek_ses", id="gercek_ses/1", referans="", kaynak="fsd50k", ek={"tur": "muzik"}
+    )
+    Klip.sozlukten(gecerli)
+    with pytest.raises(SozlesmeHatasi, match="kaynak:"):
+        Klip.sozlukten(gecerli | {"kaynak": "FSD50K"})

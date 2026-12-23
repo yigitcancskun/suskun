@@ -43,8 +43,9 @@ SINIRLAR = (  # docs/ek1.md bölüm 9
     ),
     "Klipler dinlenmedi; konuşma içermedikleri etiketlere ve açıklamalara dayanır.",
     (
-        "Söylenen kalıplar yine yapay sesle ölçülür. MediaSpeech'in 2.513 kaydından yalnızca 18'inde "
-        "böyle bir kalıp geçiyor, bu da oran vermeye yetmez."
+        "Söylenen kalıplar yine yapay sesle ölçülür. Tasarım belgesinin Ek A'sındaki 25 kalıp tam "
+        "kelime dizisi olarak arandığında MediaSpeech'in 2.513 kaydından yalnızca 8'inde, seçilen "
+        "500 kayıttan 2'sinde bulundu; bu, oran vermeye yetmez."
     ),
     "30 saniyeden uzun kayıt ve fısıltı ölçülmez.",
     "`silero_mubit`in hızı ve bellek kullanımı ölçülmez.",
@@ -52,6 +53,16 @@ SINIRLAR = (  # docs/ek1.md bölüm 9
         "Uydurma oranlarının yanındaki aralıklar klipleri bağımsız sayar. MediaSpeech "
         "kayıtlarının hangi videodan geldiği de bilinmiyor; bu yüzden WER farkının aralığı "
         "olduğundan dar olabilir."
+    ),
+    (
+        "Yeni kliplerin ikisi, yükleyicileri farklı olsa da eski kliplere çok benziyor ve büyük "
+        "olasılıkla aynı kaydın yeniden yüklenmiş halleridir: `music_328666` (eski `music_15752`) "
+        "ve `music_255115` (eski `music_256587` ve `music_329110`). Seçim kuralı değiştirilmedi, "
+        "ikisi de listede kaldı."
+    ),
+    (
+        "`gercek_ses` ve beden kliplerinin ses düzeyi eşitlendi. Eşitlenmemiş gerçek kayıtlarda "
+        "uydurma oranı farklı olabilir; ayrıntısı tasarım belgesinin 11.6 bölümündedir."
     ),
 )
 
@@ -334,8 +345,8 @@ def rapor_metni(
         )
     s += [
         (
-            "Konuşma metinlerinde sayılar yazıyla geçtiği için WER'in kendisi yüksek çıkar; "
-            "yalnız `ham`a göre fark yorumlanır."
+            "Metinlerde sayılar yazıyla geçer ve bazı kayıtlar cümlenin ortasında kesilir. WER "
+            "bu yüzden olduğundan yüksek görünür; yalnızca sistemler arasındaki fark yorumlanır."
         ),
         "",
         (

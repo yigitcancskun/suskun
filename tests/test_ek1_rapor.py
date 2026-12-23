@@ -249,6 +249,10 @@ def test_uctan_uca(kok):
     }  # fmt: skip
     assert "öhö öhö" in metin and "kuyruk, etiketler dahil" in metin
     assert "`silero_ayarli`ya göre" in metin and "`silero_ayarli`a göre" not in metin
+    # WER cümlesi tanım belgesindekiyle aynı.
+    belge_metni = (KOK / "docs" / "ek1.md").read_text(encoding="utf-8")
+    cumle = next(x for x in bolum(metin, "Doğrulama").splitlines() if x.startswith("Metinlerde"))
+    assert cumle in belge_metni
     # Keşifte dört sistem var.
     assert list(veri["kesif"]) == list(ek1_rapor.SISTEMLER)
     assert [s[0] for s in satirlar(bolum(metin, "Keşif"))].count("`mubit`") == 2

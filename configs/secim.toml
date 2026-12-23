@@ -1,0 +1,12 @@
+# `python -m suskun.rapor secim` yazar; elle değiştirilmez.
+temel = "ham"
+ham_serbest_zaman_damgasi = true
+mubit_zaman_damgasi = true
+
+[silero_ayarli]
+esik = 0.7
+en_az_konusma_ms = 250
+
+[ten_ayarli]
+esik = 0.5
+en_az_konusma_ms = 250

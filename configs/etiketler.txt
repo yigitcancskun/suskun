@@ -23,3 +23,5 @@ applause
 laughter
 silence
 bell
+# dev çıktısında görüldü
+aplausos

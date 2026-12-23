@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -164,6 +165,7 @@ def test_gecersiz_klip_reddedilir(degisen):
         {"metin": None},
         {"bolutler": None},
         {"gecikme_ms": -1},
+        {"gecikme_ms": "120"},
         {"vad_konusma_s": -1},
         {"hata": ""},
     ],
@@ -274,3 +276,24 @@ def test_cok_baytli_harfin_ortasinda_kesilen_dosya(tmp_path):
     yol.write_bytes(json.dumps(klip_sozlugu()).encode() + b"\n" + kesik)
     with pytest.raises(SozlesmeHatasi, match=r"a\.jsonl:2"):
         klipleri_oku(yol)
+
+
+def test_nan_avg_logprob_reddedilir():
+    bolut = cikti_sozlugu()["bolutler"][0] | {"avg_logprob": float("nan")}
+    with pytest.raises(SozlesmeHatasi, match="avg_logprob"):
+        Cikti.sozlukten(cikti_sozlugu(bolutler=[bolut]))
+
+
+def test_yazma_yarida_kesilince_eski_dosya_kalir(tmp_path, monkeypatch):
+    yol = tmp_path / "a.jsonl"
+    klipleri_yaz(yol, [Klip.sozlukten(klip_sozlugu())])
+    eski = yol.read_bytes()
+
+    def yarida_kes(self, icerik, **kw):
+        self.write_bytes(icerik.encode()[:10])
+        raise OSError("disk doldu")
+
+    monkeypatch.setattr(Path, "write_text", yarida_kes)
+    with pytest.raises(OSError, match="disk doldu"):
+        klipleri_yaz(yol, [Klip.sozlukten(klip_sozlugu(id="konusma/2"))])
+    assert yol.read_bytes() == eski

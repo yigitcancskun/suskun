@@ -2,7 +2,8 @@
 
     python -m suskun.kosucu --bolme dev --sistem ham
 
-Çıktı `runs/asama1/<bolme>/<sistem>/{cikti.jsonl,kosu.json}`. Koşu adları, `kosu.json`
+Çıktı `<cikti>/<bolme>/<sistem>/{cikti.jsonl,kosu.json}`; `--cikti` varsayılanı `runs/asama1`,
+klip listeleri ve ses `--veri` (varsayılan `data`) altından okunur. Koşu adları, `kosu.json`
 anahtarları ve okunan `secim.toml` alanları: docs/kosu-sozlesmesi.md
 """
 
@@ -103,13 +104,23 @@ def sistem_coz(ad: str, sistemler: dict, secim: dict | None) -> dict:
             "en_az_konusma_ms": en_az_konusma_ms,
         } | sistemler["vad"]
 
+    def mubit():
+        return sabit("mubit_zd1" if sec("mubit_zaman_damgasi") else "mubit_zd0")
+
+    def ayarli(tur):
+        secilen = sec(f"{tur}_ayarli")
+        return vad(tur, secilen["esik"], secilen["en_az_konusma_ms"])
+
     ses_kesici = None
     if ad in sistemler["sabit"]:
         model, cozumleme = sabit(ad)
     elif ad == "ham_serbest":
         model, cozumleme = serbest()
     elif ad == "mubit":
-        model, cozumleme = sabit("mubit_zd1" if sec("mubit_zaman_damgasi") else "mubit_zd0")
+        model, cozumleme = mubit()
+    elif ad == "silero_mubit":
+        model, cozumleme = mubit()
+        ses_kesici = ayarli("silero")
     elif ad == "yerlesik":
         model, cozumleme = temel()
         cozumleme = cozumleme | sistemler["yerlesik"]
@@ -118,14 +129,27 @@ def sistem_coz(ad: str, sistemler: dict, secim: dict | None) -> dict:
         ses_kesici = vad("silero", 0.5, 0)
     elif ad in ("silero_ayarli", "ten_ayarli"):
         model, cozumleme = temel()
-        secilen = sec(ad)
-        ses_kesici = vad(ad.split("_")[0], secilen["esik"], secilen["en_az_konusma_ms"])
+        ses_kesici = ayarli(ad.split("_")[0])
     elif eslesme := IZGARA.fullmatch(ad):
         model, cozumleme = temel()
         ses_kesici = vad(eslesme[1], int(eslesme[2]) / 100, int(eslesme[3]))
     else:
         raise KosuHatasi(f"bilinmeyen sistem: {ad}")
     return {"sistem": ad, "model": model, "cozumleme": cozumleme, "vad": ses_kesici}
+
+
+def klasorleri_coz(veri: str, cikti: str, sistemler: list[str]) -> tuple[Path, Path]:
+    """`--veri` ve `--cikti` yolları (görelise depo köküne göre).
+
+    Birinci aşamanın klasörü `runs/asama1`'e başka veriyle veya `silero_mubit` ile yazılmaz.
+    """
+    veri_yolu, cikti_yolu = (KOK / veri).resolve(), (KOK / cikti).resolve()
+    ek = veri_yolu != (KOK / "data").resolve() or "silero_mubit" in sistemler
+    if ek and cikti_yolu.is_relative_to((KOK / "runs" / "asama1").resolve()):
+        raise KosuHatasi(
+            "runs/asama1 birinci aşamanındır: --veri veya silero_mubit ile --cikti verin"
+        )
+    return veri_yolu, cikti_yolu
 
 
 # --- klip başına çözümleme ---
@@ -441,18 +465,21 @@ def main(argumanlar=None) -> None:
         default=2500,
         help="dev/test: kartta bundan fazla MiB doluysa boşalana kadar bekle",
     )
+    ayirici.add_argument("--veri", default="data", help="klip listeleri ve ses klasörü")
+    ayirici.add_argument("--cikti", default="runs/asama1", help="koşuların yazılacağı klasör")
     secenekler = ayirici.parse_args(argumanlar)
     bolme = secenekler.bolme
     os.environ.setdefault("HF_HOME", str(KOK / "models" / "hf"))
     if bolme == "hiz" and len(secenekler.sistem) != 1:
         raise KosuHatasi("hiz koşusunda her süreçte tek sistem ölçülür")
 
+    veri, cikti = klasorleri_coz(secenekler.veri, secenekler.cikti, secenekler.sistem)
     sistemler = toml_oku(KOK / "configs" / "sistemler.toml")
     secim_yolu = KOK / "configs" / "secim.toml"
     secim = toml_oku(secim_yolu) if secim_yolu.exists() else None
     # Hatalı ad varsa hiçbir koşu başlamadan söylensin.
     cozulen = [sistem_coz(ad, sistemler, secim) for ad in secenekler.sistem]
-    klipler, manifestler = klipleri_topla(KOK / "data", bolme)
+    klipler, manifestler = klipleri_topla(veri, bolme)
 
     cuda_dll_yollarini_ekle()
     from faster_whisper import WhisperModel
@@ -467,7 +494,7 @@ def main(argumanlar=None) -> None:
         return kart.olc()
 
     def ses_oku(klip):
-        ses, hiz = sf.read(KOK / "data" / klip.yol, dtype="float32")
+        ses, hiz = sf.read(veri / klip.yol, dtype="float32")
         if hiz != vad_modulu.HIZ or ses.ndim != 1:
             raise ValueError(f"{klip.yol}: 16 kHz tek kanal değil")
         return ses
@@ -496,7 +523,7 @@ def main(argumanlar=None) -> None:
             manifestler,
             sistem,
             bolme,
-            KOK / "runs" / "asama1" / bolme / sistem["sistem"],
+            cikti / bolme / sistem["sistem"],
             lambda yol=yol: WhisperModel(str(yol), device="cuda", compute_type="float16"),
             ses_oku,
             ortam,

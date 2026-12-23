@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from suskun.kosucu import KOK, KosuHatasi, kos, sistem_coz, toml_oku
+from suskun.kosucu import KOK, KosuHatasi, klasorleri_coz, kos, sistem_coz, toml_oku
 from suskun.sozlesme import Klip, ciktilari_oku, kosu_oku
 
 SISTEMLER = toml_oku(KOK / "configs" / "sistemler.toml")
@@ -244,3 +244,32 @@ def test_sistem_adlari():
             coz(ad)
     with pytest.raises(KosuHatasi, match="secim.toml"):
         sistem_coz("silero", SISTEMLER, None)
+
+
+def test_silero_mubit_vadi_silero_ayarli_cozumlemesi_mubit():
+    secim = toml_oku(KOK / "configs" / "secim.toml")
+    birlikte = sistem_coz("silero_mubit", SISTEMLER, secim)
+    mubit, silero = (sistem_coz(ad, SISTEMLER, secim) for ad in ("mubit", "silero_ayarli"))
+    assert (birlikte["model"], birlikte["cozumleme"]) == (mubit["model"], mubit["cozumleme"])
+    assert birlikte["vad"] == silero["vad"]
+    assert (birlikte["vad"]["esik"], birlikte["vad"]["en_az_konusma_ms"]) == (0.7, 250)
+
+
+def test_secenek_verilmezse_klasorler_eskisi_gibi():
+    assert klasorleri_coz("data", "runs/asama1", ["ham", "mubit"]) == (
+        (KOK / "data").resolve(),
+        (KOK / "runs" / "asama1").resolve(),
+    )
+
+
+@pytest.mark.parametrize(
+    ("veri", "cikti", "sistem"),
+    [
+        ("data/ek1", "runs/asama1", "ham"),
+        ("data", "runs/asama1", "silero_mubit"),
+        ("data/ek1", "runs/asama1/ek", "ham"),
+    ],
+)
+def test_ek_olcum_asama1_klasorune_yazmaz(veri, cikti, sistem):
+    with pytest.raises(KosuHatasi, match="asama1"):
+        klasorleri_coz(veri, cikti, [sistem])

@@ -248,6 +248,7 @@ def test_uctan_uca(kok):
         "ham": 0, "silero_ayarli": 0, "mubit": 1, "silero_mubit": 0,
     }  # fmt: skip
     assert "öhö öhö" in metin and "kuyruk, etiketler dahil" in metin
+    assert "`silero_ayarli`ya göre" in metin and "`silero_ayarli`a göre" not in metin
     # Keşifte dört sistem var.
     assert list(veri["kesif"]) == list(ek1_rapor.SISTEMLER)
     assert [s[0] for s in satirlar(bolum(metin, "Keşif"))].count("`mubit`") == 2

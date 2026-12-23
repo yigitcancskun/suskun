@@ -56,17 +56,15 @@ SINIRLAR = (  # docs/ek1.md bölüm 9
 )
 
 RAKIPLER = {"ham": "ham", "ayarli": "silero_ayarli"}  # 2. ve 3. koşulun karşılaştırmaları
+GORE = {"ham": "`ham`a", "ayarli": "`silero_ayarli`ya"}
 KOSULLAR = {
     "fark": "1a. Uydurma `silero_ayarli`dan en az 1 puan düşük (etiketler hariç)",
     "fark_etiketler_dahil": "1a. Aynısı, etiketler dahil",
     "aralik": "1b. Farkın %95 aralığının üst ucu sıfırın altında (etiketler hariç)",
     "aralik_etiketler_dahil": "1b. Aynısı, etiketler dahil",
-    **{f"wer_{k}": f"2. WER, `{ad}`a göre en çok 0,5 puan kötü" for k, ad in RAKIPLER.items()},
-    **{
-        f"kisik_{k}": f"3a. Kısık silinme, `{ad}`a göre en çok 2 puan kötü"
-        for k, ad in RAKIPLER.items()
-    },
-    **{f"kalip_{k}": f"3b. Kalıp kaybı, `{ad}`a göre en çok %5" for k, ad in RAKIPLER.items()},
+    **{f"wer_{k}": f"2. WER, {ad} göre en çok 0,5 puan kötü" for k, ad in GORE.items()},
+    **{f"kisik_{k}": f"3a. Kısık silinme, {ad} göre en çok 2 puan kötü" for k, ad in GORE.items()},
+    **{f"kalip_{k}": f"3b. Kalıp kaybı, {ad} göre en çok %5" for k, ad in GORE.items()},
 }
 
 

@@ -163,6 +163,8 @@ def test_uctan_uca_rapor(kok):
     assert metin.count("<details>") == metin.count("</details>") == 2
     assert "<code>kelime</code> yalnızca kalıp kaybı yüzünden elendi: 3 klip" in metin
     assert metin.count("- `kalip/t1`: Abone olmayı unutmayın. → (boş)") == 2
+    # Örnekte no_speech_prob 0,1 ve TEN yok: koşuya özgü sınır satırları yazılmaz.
+    assert "`yerlesik`, `ham` ile aynı çıktı" not in metin and "0,7 eşiği" not in metin
     assert (veri["kod_k"], veri["kod_k_tum"], veri["temel"]) == ("DEVAM", "DEVAM", "ham")
     assert veri["olculemeyen"] == ["ten_ayarli"] and "`ten_ayarli` ölçülemedi." in metin
     assert len(veri["sistemler"]) == 8
@@ -174,6 +176,15 @@ def test_uctan_uca_rapor(kok):
     assert kelime["maliyet"] == ham["maliyet"]
     assert "2600 MiB" in metin and "ölçülmedi" in metin and "✗" in metin
     assert (kok / "reports" / "grafik.png").stat().st_size > 10_000
+
+
+def test_yerlesik_siniri_olasilik_sifirsa_yazilir(kok):
+    yol = kok / "runs" / "asama1" / "test" / "yerlesik" / "cikti.jsonl"
+    eski = yol.read_text(encoding="utf-8")
+    yol.write_text(eski.replace('"no_speech_prob": 0.1', '"no_speech_prob": 0.0'), encoding="utf-8")
+    secim(kok)
+    secim(kok)
+    assert "`yerlesik`, `ham` ile aynı çıktı" in karar(kok)[0]
 
 
 def test_hiz_kosusu_yoksa_karar_uretilir(kok):

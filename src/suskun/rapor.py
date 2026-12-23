@@ -390,6 +390,10 @@ def en_iyi_rakip(olcumler: dict[str, Olcum], temel: str, asilan: dict) -> str | 
     return min(adaylar, key=lambda ad: olcumler[ad].k()) if adaylar else None
 
 
+# Biçimler renk olmadan da ayırt edilir; her nokta bir biçim ve bir renk alır.
+ISARETLER = "os^Dv*XP<"
+
+
 def grafik_ciz(yol: Path, olcumler: dict[str, Olcum], temel: str, s) -> None:
     import matplotlib
 
@@ -405,7 +409,7 @@ def grafik_ciz(yol: Path, olcumler: dict[str, Olcum], temel: str, s) -> None:
     tk, ty = nokta(olcumler[temel])
     hedef_x, hedef_y = tk * float(1 - s.rakip_azaltma), ty * float(1 - s.kalip_kaybi)
 
-    sekil, eksen = plt.subplots(figsize=(8, 6), dpi=150)
+    sekil, eksen = plt.subplots(figsize=(10, 6), dpi=150)
     xler, yler = [x for x, _ in noktalar], [y for _, y in noktalar]
     sag = min(100, max(*xler, hedef_x, 1) * 1.25)
     alt, ust = max(0, min(*yler, hedef_y) - 8), 104
@@ -414,61 +418,41 @@ def grafik_ciz(yol: Path, olcumler: dict[str, Olcum], temel: str, s) -> None:
     eksen.axvspan(
         -sag * 0.02, hedef_x, ymin=(hedef_y - alt) / (ust - alt), color="tab:green", alpha=0.15
     )
-    bolge = eksen.text(hedef_x, ust - 1, "hedef bölge", color="darkgreen", ha="right", va="top")
-    eksen.scatter(xler, yler, color="black", zorder=3, clip_on=False)
+    eksen.text(hedef_x, ust - 1, "hedef bölge", color="darkgreen", ha="right", va="top")
+    for i, ((x, y), adlar) in enumerate(noktalar.items()):
+        eksen.scatter(
+            x, y, s=60, marker=ISARETLER[i], facecolors="none", edgecolors=f"C{i}",
+            linewidths=1.6, zorder=3, clip_on=False, label=", ".join(adlar),
+        )  # fmt: skip
     eksen.set_xlabel("Kalan uydurma, K (%)")
     eksen.set_ylabel("Kalıp yakalama, 1–25 (%)")
     eksen.grid(alpha=0.3)
+    eksen.legend(loc="center")
     sekil.tight_layout()
-    adlandir(sekil, eksen, noktalar, bolge)
     sekil.savefig(yol)
     plt.close(sekil)
 
 
-def adlandir(sekil, eksen, noktalar: dict, bolge) -> None:
-    """Her noktanın adını başka ad, çizgi, nokta ve bölge yazısıyla çakışmayan ilk yere koyar.
-
-    Adlar noktaya çizgiyle bağlanır; üst yarıdaki noktaların adı aşağıya, alttakilerin
-    yukarıya dizilir. Hiçbir çizgi başka bir adın içinden geçmez.
-    """
-    from matplotlib.text import Text
-    from matplotlib.transforms import Bbox
-
-    sekil.canvas.draw()
-    cizici = sekil.canvas.get_renderer()
-    alan = eksen.get_window_extent(cizici)
-    dolu = [bolge.get_window_extent(cizici)]
-    for x, y in noktalar:
-        px, py = eksen.transData.transform((x, y))
-        dolu.append(Bbox.from_bounds(px - 7, py - 7, 14, 14))
-    cizgiler = []  # önceki bağlantı çizgileri üzerindeki örnek noktalar, piksel
-    orta = sum(eksen.get_ylim()) / 2
-    for (x, y), adlar in sorted(noktalar.items(), key=lambda o: (-o[0][0], o[0][1])):
-        yon = -1 if y > orta else 1
-        adaylar = [(dx, yon * dy) for dy in range(18, 200, 16) for dx in (12, -12)]
-        for dx, dy in adaylar:
-            yazi = eksen.annotate(
-                ", ".join(adlar), (x, y), textcoords="offset points", xytext=(dx, dy),
-                ha="left" if dx > 0 else "right", va="center", fontsize=8,
-                arrowprops={"arrowstyle": "-", "color": "gray", "linewidth": 0.6, "shrinkA": 1},
-            )  # fmt: skip
-            yazi.update_positions(cizici)
-            kutu = Text.get_window_extent(yazi, cizici)
-            nokta = eksen.transData.transform((x, y))
-            uc = np.clip(nokta, kutu.min, kutu.max)  # kutunun noktaya en yakın yeri
-            cizgi = [nokta + (uc - nokta) * t for t in np.linspace(0.05, 0.95, 40)]
-            if (
-                kutu.x0 >= alan.x0
-                and kutu.x1 <= alan.x1
-                and not any(kutu.overlaps(o) for o in dolu)
-                and not any(kutu.contains(*p) for p in cizgiler)
-                and not any(o.contains(*p) for o in dolu[1 + len(noktalar) :] for p in cizgi)
-            ):
-                break
-            if (dx, dy) != adaylar[-1]:
-                yazi.remove()
-        dolu.append(kutu)
-        cizgiler += cizgi
+def sinir_notlari(depo: Depo, secim: dict, metinler: dict) -> list[str]:
+    """Bu koşunun sonuçlarına özgü sınırlar; veri desteklemiyorsa satır yazılmaz."""
+    notlar = []
+    bolutler = (b for c in depo.kosu("test", "yerlesik")[1].values() for b in c.bolutler)
+    if metinler["yerlesik"] == metinler["ham"] and all(b.no_speech_prob < 0.01 for b in bolutler):
+        notlar.append(
+            "`yerlesik`, `ham` ile aynı çıktı; çünkü Large V3 Turbo konuşma olmadığını bildiren "
+            "olasılığı (`no_speech_prob`) her seste sıfıra yakın veriyor ve 0,6 eşiği hiç "
+            "aşılmıyor. Bu sonuç başka Whisper modellerine genellenemez."
+        )
+    if "ten_ayarli" in secim and secim["ten_ayarli"]["esik"] < 0.7:
+        temel = depo.dev_olcumu(temel_dev_adi(secim))
+        aday = depo.dev_olcumu("ten_e70_k250")
+        if "kisik_silinme" in karar_modulu.asilan_sinirlar(aday, temel, sinirlar(depo)):
+            notlar.append(
+                f"`ten_ayarli`: 0,7 eşiği `dev`'de uydurmayı %{float(aday.k()) * 100:.0f}'a "
+                "indiriyordu, ama kısık konuşmayı güvenlik sınırından fazla sildiği için "
+                "seçilmedi."
+            )
+    return notlar
 
 
 def karar_yap(depo: Depo) -> karar_modulu.Karar:
@@ -671,6 +655,7 @@ def rapor_metni(depo, secim, karar, metinler, olcumler, asilan, maliyetler, olcu
             "transformers gibi araçlarda bazı konuşmasız kliplerde metin üretebilir."
         ),
     ]
+    s += [f"- {n}" for n in sinir_notlari(depo, secim, metinler)]
     s += [f"- `{ad}` ölçülemedi." for ad in olculemeyen]
     s += [f"- {n}" for n in dev_notlari(depo, secim)]
     return "\n".join(s) + "\n"

@@ -258,6 +258,31 @@ def ciktilari_yaz(yol: str | os.PathLike, ciktilar: Iterable[Cikti]) -> None:
     _yaz(Cikti, yol, ciktilar)
 
 
+def kosu_klasoru_oku(klasor: str | os.PathLike) -> tuple[dict, list[Cikti]]:
+    """`.../<bolme>/<sistem>/` klasöründeki koşu kaydını ve çıktıları birlikte okur.
+
+    `sistem` klasör adıyla, `bolme` üst klasörün adıyla, `cikti.jsonl` satırlarındaki `sistem`
+    de kayıtla aynı olmalıdır; yoksa bir sistemin sonucu başka ad altında karara girebilir.
+    """
+    klasor = Path(klasor).resolve()
+    kayit = kosu_oku(klasor / "kosu.json")
+    _sart(
+        kayit["sistem"] == klasor.name,
+        f"{klasor}: kosu.json sistem {kayit['sistem']!r}, klasör adı {klasor.name!r}",
+    )
+    _sart(
+        kayit["bolme"] == klasor.parent.name,
+        f"{klasor}: kosu.json bolme {kayit['bolme']!r}, üst klasör {klasor.parent.name!r}",
+    )
+    ciktilar = ciktilari_oku(klasor / "cikti.jsonl")
+    for cikti in ciktilar:
+        _sart(
+            cikti.sistem == kayit["sistem"],
+            f"{klasor}: {cikti.id} satırında sistem {cikti.sistem!r}",
+        )
+    return kayit, ciktilar
+
+
 def bolmeleri_dogrula(klipler: Iterable[Klip]) -> None:
     """Bütün klip listeleri birlikte verilir; `dev` ile `test` arasında sızıntı arar.
 

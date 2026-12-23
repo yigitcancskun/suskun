@@ -1,0 +1,206 @@
+import json
+
+import pytest
+
+from suskun.sozlesme import (
+    Bolut,
+    Cikti,
+    Klip,
+    SozlesmeHatasi,
+    bolmeleri_dogrula,
+    ciktilari_oku,
+    ciktilari_yaz,
+    klipleri_oku,
+    klipleri_yaz,
+)
+
+
+def klip_sozlugu(**degisen):
+    return {
+        "id": "konusma/1",
+        "yol": "wav/konusma/1.wav",
+        "kume": "konusma",
+        "bolme": "dev",
+        "sure_s": 4.5,
+        "referans": "Kâğıt hâlâ İstanbul'da.",
+        "kaynak": "fleurs",
+        "kaynak_id": "17",
+        "lisans": "CC BY 4.0",
+        "ek": {},
+    } | degisen
+
+
+def fsd_klip(ad, bolme, fsd_kimligi="42"):
+    return Klip.sozlukten(
+        klip_sozlugu(
+            id=f"gercek_ses/{ad}",
+            kume="gercek_ses",
+            bolme=bolme,
+            referans="",
+            kaynak="fsd50k",
+            kaynak_id=fsd_kimligi,
+        )
+    )
+
+
+def cikti_sozlugu(**degisen):
+    return {
+        "id": "konusma/1",
+        "sistem": "ham",
+        "metin": "Altyazı M.K.",
+        "bolutler": [
+            {
+                "bas": 0.0,
+                "son": 2.0,
+                "metin": "Altyazı M.K.",
+                "no_speech_prob": 0.4,
+                "avg_logprob": -0.3,
+            }
+        ],
+        "gecikme_ms": 120.5,
+        "vad_konusma_s": None,
+        "hata": None,
+    } | degisen
+
+
+def test_klip_yazilip_ayni_okunur(tmp_path):
+    klipler = [
+        Klip.sozlukten(klip_sozlugu()),
+        Klip.sozlukten(
+            klip_sozlugu(
+                id="kalip/1",
+                kume="kalip",
+                ek={"konusmaci": "ses1", "motor": "omnivoice", "cumle_no": 18},
+            )
+        ),
+    ]
+    yol = tmp_path / "manifest" / "x.jsonl"
+    klipleri_yaz(yol, klipler)
+    assert klipleri_oku(yol) == klipler
+    ilk = yol.read_bytes()
+    assert b"\r" not in ilk and "Kâğıt".encode() in ilk
+    klipleri_yaz(yol, klipleri_oku(yol))
+    assert yol.read_bytes() == ilk
+
+
+def test_cikti_yazilip_ayni_okunur(tmp_path):
+    ciktilar = [
+        Cikti.sozlukten(cikti_sozlugu()),
+        Cikti.sozlukten(
+            cikti_sozlugu(id="konusma/2", metin="", bolutler=[], vad_konusma_s=0, hata="patladı")
+        ),
+    ]
+    yol = tmp_path / "cikti.jsonl"
+    ciktilari_yaz(yol, ciktilar)
+    assert ciktilari_oku(yol) == ciktilar
+    assert isinstance(ciktilari_oku(yol)[0].bolutler[0], Bolut)
+
+
+@pytest.mark.parametrize(
+    "sinif, sozluk", [(Klip, klip_sozlugu()), (Cikti, cikti_sozlugu())], ids=["klip", "cikti"]
+)
+def test_eksik_veya_fazla_alan_reddedilir(sinif, sozluk):
+    for alan in sozluk:
+        with pytest.raises(SozlesmeHatasi, match="eksik alan"):
+            sinif.sozlukten({a: d for a, d in sozluk.items() if a != alan})
+    with pytest.raises(SozlesmeHatasi, match="fazla alan"):
+        sinif.sozlukten(sozluk | {"fazladan": 1})
+
+
+def test_bolutte_eksik_alan_reddedilir():
+    with pytest.raises(SozlesmeHatasi, match="eksik alan"):
+        Cikti.sozlukten(cikti_sozlugu(bolutler=[{"bas": 0, "son": 1, "metin": "a"}]))
+
+
+@pytest.mark.parametrize(
+    "degisen",
+    [
+        {"kume": "kalip_insan", "id": "kalip_insan/1"},
+        {"bolme": "train"},
+        {"id": "kisik/1"},
+        {"id": "konusma/"},
+        {"yol": "C:/x.wav"},
+        {"yol": "/x.wav"},
+        {"yol": "wav\\x.wav"},
+        {"sure_s": 0},
+        {"sure_s": 30.01},
+        {"sure_s": "4"},
+        {"sure_s": float("nan")},
+        {"sure_s": True},
+        {"referans": None},
+        {"kaynak_id": 17},
+        {"ek": None},
+        {"ek": {"bilinmeyen": 1}},
+        {"ek": {"snr_db": None}},
+        {"ek": {"tohum": 1.5}},
+        {"ek": {"cumle_no": "3"}},
+        {"ek": {"ebeveyn": "konusma/2"}},
+        {"kume": "sessizlik", "id": "sessizlik/1"},  # referans dolu
+    ],
+)
+def test_gecersiz_klip_reddedilir(degisen):
+    with pytest.raises(SozlesmeHatasi):
+        Klip.sozlukten(klip_sozlugu(**degisen))
+
+
+@pytest.mark.parametrize(
+    "degisen",
+    [
+        {"metin": None},
+        {"bolutler": None},
+        {"gecikme_ms": -1},
+        {"vad_konusma_s": -1},
+        {"hata": ""},
+    ],
+)
+def test_gecersiz_cikti_reddedilir(degisen):
+    with pytest.raises(SozlesmeHatasi):
+        Cikti.sozlukten(cikti_sozlugu(**degisen))
+
+
+def test_ayni_id_iki_kez_gecemez(tmp_path):
+    klip = Klip.sozlukten(klip_sozlugu())
+    with pytest.raises(SozlesmeHatasi, match="iki kez"):
+        klipleri_yaz(tmp_path / "a.jsonl", [klip, klip])
+    yol = tmp_path / "b.jsonl"
+    yol.write_text((json.dumps(cikti_sozlugu()) + "\n") * 2, encoding="utf-8")
+    with pytest.raises(SozlesmeHatasi, match="iki kez"):
+        ciktilari_oku(yol)
+
+
+def test_okuma_hatasi_satiri_soyler(tmp_path):
+    yol = tmp_path / "a.jsonl"
+    yol.write_text(json.dumps(klip_sozlugu()) + "\n{yarım", encoding="utf-8")
+    with pytest.raises(SozlesmeHatasi, match=r"a\.jsonl:2"):
+        klipleri_oku(yol)
+
+
+def test_ayni_fsd50k_kimligi_iki_bolmede_olamaz():
+    bolmeleri_dogrula([fsd_klip("a", "dev"), fsd_klip("b", "dev")])
+    with pytest.raises(SozlesmeHatasi, match="FSD50K"):
+        bolmeleri_dogrula([fsd_klip("a", "dev"), fsd_klip("b", "test")])
+
+
+def test_turetilen_klip_kaynaginin_bolmesinde_olmali():
+    kaynak = fsd_klip("a", "dev")
+
+    def kuyruk(bolme):
+        return Klip.sozlukten(
+            klip_sozlugu(id="kuyruk/1", kume="kuyruk", bolme=bolme, ek={"ebeveyn": [kaynak.id]})
+        )
+
+    bolmeleri_dogrula([kaynak, kuyruk("dev")])
+    with pytest.raises(SozlesmeHatasi, match="farklı bölmede"):
+        bolmeleri_dogrula([kaynak, kuyruk("test")])
+    with pytest.raises(SozlesmeHatasi, match="listelerde yok"):
+        bolmeleri_dogrula([kuyruk("dev")])
+
+
+def test_kalip_sesi_iki_bolmede_olamaz():
+    def kalip(ad, bolme):
+        return Klip.sozlukten(
+            klip_sozlugu(id=f"kalip/{ad}", kume="kalip", bolme=bolme, ek={"konusmaci": "ses1"})
+        )
+
+    with pytest.raises(SozlesmeHatasi, match="kalip sesi"):
+        bolmeleri_dogrula([kalip("a", "dev"), kalip("b", "test")])

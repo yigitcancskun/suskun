@@ -1,0 +1,1 @@
+"""Suskun: Whisper uydurmalarının ölçümü."""

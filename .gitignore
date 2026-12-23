@@ -1,0 +1,7 @@
+/data/
+/models/
+/runs/
+/.venv/
+/.uv/
+__pycache__/
+*.pyc

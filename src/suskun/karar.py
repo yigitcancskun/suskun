@@ -41,12 +41,17 @@ def kalip_kaybi(sistem: int, temel: int) -> Fraction:
 
 def asilan_sinirlar(sistem: Olcum, temel: Olcum, s: Sinirlar) -> list[str]:
     """Boş liste: sistem güvenli. `dev`'de kalıp yoksa (yedek motor) o sınır atlanır."""
+    if temel.kalip and not temel.yakalanan:
+        raise KararYok(
+            f"temel {len(temel.kalip)} kalıp klibinin hiçbirini yakalamadı: kalıp kaybı "
+            "hesaplanamaz. Kalıp seslerini ve temel koşuyu denetleyin."
+        )
     asilan = []
     if sistem.wer - temel.wer > s.wer:
         asilan.append("wer")
     if sistem.silinme - temel.silinme > s.kisik_silinme:
         asilan.append("kisik_silinme")
-    if temel.yakalanan and kalip_kaybi(sistem.yakalanan, temel.yakalanan) > s.kalip_kaybi:
+    if temel.kalip and kalip_kaybi(sistem.yakalanan, temel.yakalanan) > s.kalip_kaybi:
         asilan.append("kalip_kaybi")
     return asilan
 

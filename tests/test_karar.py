@@ -92,3 +92,14 @@ def test_kuyrugun_ust_siniri_de_aranir():
     rakip = olcum(uydurma=0)
     rakip.kuyruk = {str(i): (i < 100, i < 100) for i in range(400)}
     assert karar_ver(olcum(uydurma=200), {"r": rakip}, S).kod == "DEVAM"
+
+
+def test_temel_hic_kalip_yakalamazsa_sinir_atlanmaz():
+    with pytest.raises(KararYok, match="hiçbirini yakalamadı"):
+        asilan_sinirlar(olcum(yakalanan=0), olcum(yakalanan=0), S)
+
+
+def test_dev_de_kalip_yoksa_kalip_siniri_atlanir():
+    temel, sistem = olcum(), olcum()
+    temel.kalip, sistem.kalip = {}, {}  # yedek motor
+    assert asilan_sinirlar(sistem, temel, S) == []

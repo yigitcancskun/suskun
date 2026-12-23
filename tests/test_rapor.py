@@ -78,7 +78,7 @@ def dev_kur(kok):
     kosu_kur(kok, "dev", "silero_e70_k0", sessiz | {"kisik/d1": ""})
 
 
-def test_kur(kok):
+def kosulari_kur(kok):
     ham = CIKTILAR["test"]["ham"]
     iyi = ham | CIKTILAR["test"]["iyi"]
     for sistem in ("ham", "ham_serbest", "yerlesik"):
@@ -93,7 +93,7 @@ def kok(tmp_path):
     shutil.copytree(ORNEK / "manifest", tmp_path / "data" / "manifest")
     shutil.copytree(KOK / "configs", tmp_path / "configs", ignore=shutil.ignore_patterns("secim*"))
     dev_kur(tmp_path)
-    test_kur(tmp_path)
+    kosulari_kur(tmp_path)
     return tmp_path
 
 
@@ -342,3 +342,24 @@ def test_kayittaki_liste_ozetleri_dosyalarla_karsilastirilir(kok, degistir, kume
     kaydi_degistir(kok, "ham", degistir, "dev")
     with pytest.raises(SystemExit, match=f"dev/ham: klip listesi farklı: {kume}"):
         rapor.main(["secim", "--kok", str(kok)])
+
+
+def test_reddedilen_karardan_sonra_eski_rapor_guncel_sayilmaz(kok):
+    secim(kok)
+    secim(kok)
+    karar(kok)
+    once = (kok / "reports" / "asama1.md").read_bytes()
+    shutil.rmtree(kok / "runs" / "asama1" / "test" / "mubit")
+    with pytest.raises(SystemExit, match="koşu yok"):
+        rapor.main(["karar", "--kok", str(kok)])
+    for ad in rapor.RAPOR_DOSYALARI:
+        assert not (kok / "reports" / ad).exists()
+    assert (kok / "reports" / "asama1.md.eski").read_bytes() == once
+
+
+def test_en_iyi_rakip_ham_ise_bir_kez_yazilir(kok, monkeypatch):
+    secim(kok)
+    secim(kok)
+    monkeypatch.setattr(rapor, "en_iyi_rakip", lambda *a: "ham")
+    bolum = karar(kok)[0].split("## En sık uydurulan cümleler")[1].split("\n## ")[0]
+    assert bolum.count("`ham`:") == 1

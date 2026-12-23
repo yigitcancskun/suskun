@@ -20,7 +20,7 @@ import numpy as np
 
 from suskun import karar as karar_modulu
 from suskun.karar import KararYok
-from suskun.kosucu import KosuHatasi, model_kaydi, sistem_coz, toml_oku
+from suskun.kosucu import HIZ_KLIP, KosuHatasi, model_kaydi, sistem_coz, toml_oku
 from suskun.metin import filtrele, liste_oku, normallestir
 from suskun.olcum import (
     Olcum,
@@ -31,6 +31,7 @@ from suskun.olcum import (
     wilson,
 )
 from suskun.sozlesme import (
+    HIZ_ISINMA,
     KONUSMASIZ_KUMELER,
     Cikti,
     Klip,
@@ -53,7 +54,6 @@ IZGARA = [(e, k) for e in (50, 70, 90) for k in (0, 250)]
 HAM_SERBEST_ADAYLARI = ("ham_serbest_zd1", "ham_serbest_zd0")
 MUBIT_ADAYLARI = ("mubit_zd1", "mubit_zd0")
 EN_AZ_TEKRAR = 3  # filtreye eklenen çıktı en az bu kadar kez üretilmiş olmalı
-HIZ_KLIP, HIZ_ISINMA = 105, 5
 
 ACIKLAMALAR = {
     "SORUN_KUCUK": "Temel sistemde kalan uydurma %10'un altında: duruyoruz, Small ölçülür ve "
@@ -565,7 +565,7 @@ def rapor_metni(depo, secim, karar, metinler, olcumler, asilan, maliyetler, olcu
     s += ["## Kalan uydurma ve kalıp yakalama", "", "![K ve kalıp yakalama](grafik.png)", ""]
 
     s += ["## En sık uydurulan cümleler", ""]
-    for ad in ("ham", en_iyi_rakip(olcumler, temel_adi, asilan)):
+    for ad in dict.fromkeys(("ham", en_iyi_rakip(olcumler, temel_adi, asilan))):
         if ad is None:
             continue
         s += [f"`{ad}`:", ""]
@@ -618,17 +618,31 @@ def rapor_metni(depo, secim, karar, metinler, olcumler, asilan, maliyetler, olcu
     return "\n".join(s) + "\n"
 
 
+RAPOR_DOSYALARI = ("asama1.md", "karar.json", "grafik.png")
+
+
+def raporlari_eskit(kok: Path) -> None:
+    """Karar üretilemediyse önceki raporlar güncel sanılmasın diye `.eski` adını alır."""
+    for ad in RAPOR_DOSYALARI:
+        yol = kok / "reports" / ad
+        if yol.exists():
+            yol.replace(yol.with_name(ad + ".eski"))
+
+
 def main(argumanlar=None) -> None:
     ayirici = argparse.ArgumentParser(prog="python -m suskun.rapor")
     ayirici.add_argument("komut", choices=["secim", "karar"])
     ayirici.add_argument("--kok", type=Path, default=KOK)
     secenekler = ayirici.parse_args(argumanlar)
     try:
-        depo = Depo(secenekler.kok)
         if secenekler.komut == "secim":
-            print(secim_yap(depo))
+            print(secim_yap(Depo(secenekler.kok)))
         else:
-            karar = karar_yap(depo)
+            try:
+                karar = karar_yap(Depo(secenekler.kok))
+            except BaseException:
+                raporlari_eskit(secenekler.kok)
+                raise
             print(f"{karar.kod} (K: {karar.kod_k}, K_tüm: {karar.kod_k_tum})")
     except KararYok as hata:
         sys.exit(f"Karar üretilmedi: {hata}")

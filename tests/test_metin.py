@@ -17,7 +17,12 @@ ETIKETLER = liste_oku(KOK / "configs" / "etiketler.txt")
         ("Kâğıt, hâlâ!", "kağıt hala"),
         ("♪ Müzik ♪", "müzik"),
         (" ... ", ""),
-        ("yem kabı", "yem kabı"),  # "em ka" yalnız ayrı kelimelerken birleşir
+        ("yem kabı", "yem kabı"),  # "em ka" yalnız tam kelimelerken birleşir
+        ("m ka, em k, emk, mka", "mk mk mk mk"),
+        ("Alt yazı emka.", "altyazı mk"),
+        ("Alt yazıları açmayı unutmayın", "altyazıları açmayı unutmayın"),
+        ("Alt yazılım, emkalı", "alt yazılım emkalı"),
+        ("Hoşça kalın.", "hoşça kalın"),
     ],
 )
 def test_normallestirme(girdi, beklenen):

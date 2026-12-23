@@ -8,7 +8,10 @@ _KESMELER = "'’‘ʼ′´`"
 # Kelime: harf ve rakam dizisi; aradaki kesme işaretleri kelimeyi bölmez.
 _KELIME = re.compile(rf"(?:[^\W_]|[{_KESMELER}])+")
 _CEVIRI = str.maketrans({"â": "a", "î": "i", "û": "u"} | dict.fromkeys(_KESMELER, ""))
-_BIRLESENLER = (("m", "k"), ("em", "ka"))  # ikisi de "mk" olur
+# "M.K." farklı yazılır; hepsi "mk" olur.
+_MK = {(a, b): "mk" for a in ("m", "em") for b in ("k", "ka")}
+_BIRLESENLER = _MK | {("alt", ek): "alt" + ek for ek in ("yazı", "yazılar", "yazıları", "yazısı")}
+_TEK_MK = ("emka", "emk", "mka")
 
 
 def _kucult(metin: str) -> str:
@@ -21,11 +24,13 @@ def _kelime_araliklari(metin: str) -> list[tuple[str, int, int]]:
     for eslesme in _KELIME.finditer(metin):
         kelime = _kucult(eslesme[0])
         if kelime:
+            kelime = "mk" if kelime in _TEK_MK else kelime
             ham.append((kelime, eslesme.start(), eslesme.end()))
     sonuc, i = [], 0
     while i < len(ham):
-        if i + 1 < len(ham) and (ham[i][0], ham[i + 1][0]) in _BIRLESENLER:
-            sonuc.append(("mk", ham[i][1], ham[i + 1][2]))
+        cift = (ham[i][0], ham[i + 1][0]) if i + 1 < len(ham) else None
+        if cift in _BIRLESENLER:
+            sonuc.append((_BIRLESENLER[cift], ham[i][1], ham[i + 1][2]))
             i += 2
         else:
             sonuc.append(ham[i])

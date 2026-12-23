@@ -33,6 +33,8 @@ from suskun.sozlesme import (
 
 KOK = Path(__file__).resolve().parents[2]
 HIZ = 16000
+# Birinci aşamanın `gercek_ses` dosyalarının hepsinde 16 bit en büyük mutlak örnek budur (tepe 0,707).
+TEPE_GERCEK_SES = 23167
 
 ZENODO = "https://zenodo.org/records/4060432/files/{}?download=1"
 ETIKET_ZIP = {
@@ -291,13 +293,21 @@ def mediaspeech_ciftleri(acik: Path) -> dict[str, tuple[Path, Path]]:
 # --- klip listeleri ---
 
 
-def wav_yaz(kaynak: Path, hedef: Path) -> float:
-    """16 kHz tek kanal 16 bit WAV yazar, süreyi döndürür. 30 sn'yi aşarsa yazmaz."""
+def wav_yaz(kaynak: Path, hedef: Path, tepe: int | None = None) -> float:
+    """16 kHz tek kanal 16 bit WAV yazar, süreyi döndürür. 30 sn'yi aşarsa yazmaz.
+
+    `tepe` verilirse 16 kHz'e çevrilen ses, yazılan dosyada en büyük mutlak örnek bu olacak
+    biçimde ölçeklenir; tamamen sessiz klibe dokunulmaz.
+    """
     ses = decode_audio(str(kaynak), sampling_rate=HIZ)
     sure = len(ses) / HIZ
     if sure <= EN_UZUN_SURE_S:
         hedef.parent.mkdir(parents=True, exist_ok=True)
-        pcm = np.clip(np.round(ses * 32768), -32768, 32767).astype(np.int16)
+        ornek = ses.astype(np.float64) * 32768
+        en_buyuk = np.abs(ornek).max(initial=0)
+        if tepe is not None and en_buyuk > 0:
+            ornek = ornek * tepe / en_buyuk
+        pcm = np.clip(np.round(ornek), -32768, 32767).astype(np.int16)
         sf.write(hedef, pcm, HIZ, subtype="PCM_16", format="WAV")
     return sure
 
@@ -348,7 +358,8 @@ def gercek_ses_hazirla(veri: Path, yalniz_secim: bool) -> None:
             for no, yol in enumerate(havuz.map(depo.indir, [k for _, k in yeni]), 1):
                 grup, kimlik = yeni[no - 1]
                 on_ek = "music" if grup == "muzik" else "noise"
-                sure = wav_yaz(yol, hedef[grup] / "wav" / "gercek_ses" / f"{on_ek}_{kimlik}.wav")
+                wav = hedef[grup] / "wav" / "gercek_ses" / f"{on_ek}_{kimlik}.wav"
+                sure = wav_yaz(yol, wav, TEPE_GERCEK_SES)
                 sureler[kimlik] = sure
                 if sure > EN_UZUN_SURE_S:
                     atlanan.add(kimlik)

@@ -1,13 +1,18 @@
+import numpy as np
 import pytest
+import soundfile as sf
 
+from suskun import ek1_veri
 from suskun.ek1_veri import (
     KOK,
+    TEPE_GERCEK_SES,
     etiketleri_oku,
     fsd50k_sec,
     kimlik_ozeti,
     lisans_adi,
     sha1,
     sinirli_sec,
+    wav_yaz,
 )
 from suskun.kosucu import klipleri_topla
 
@@ -80,6 +85,43 @@ def test_kimlik_ozeti_sona_satir_sonu_koymaz():
     assert kimlik_ozeti(["a", "b"]) == hashlib.sha256(b"a\nb").hexdigest()
 
 
+# --- tepe eşitleme ---
+
+
+def wav(yol, ornekler):
+    sf.write(yol, np.array(ornekler, dtype=np.int16), 16000, subtype="PCM_16")
+    return yol
+
+
+def oku(yol):
+    return sf.read(yol, dtype="int16")[0].astype(int).tolist()
+
+
+@pytest.mark.parametrize("ornekler", [[100, -50, 0], [-32768, 16384, 0], [32767, -1, 0]])
+def test_tepe_esitlenir(tmp_path, ornekler):
+    wav_yaz(wav(tmp_path / "a.wav", ornekler), tmp_path / "b.wav", TEPE_GERCEK_SES)
+    cikan = oku(tmp_path / "b.wav")
+    assert max(map(abs, cikan)) == TEPE_GERCEK_SES == 23167
+    oran = TEPE_GERCEK_SES / max(map(abs, ornekler))
+    assert cikan == [round(x * oran) for x in ornekler]
+
+
+def test_sessiz_klibe_dokunulmaz(tmp_path):
+    wav_yaz(wav(tmp_path / "a.wav", [0, 0, 0]), tmp_path / "b.wav", TEPE_GERCEK_SES)
+    assert oku(tmp_path / "b.wav") == [0, 0, 0]
+
+
+def test_mediaspeech_tepesi_degismez(tmp_path, monkeypatch):
+    flac = wav(tmp_path / "a.wav", [100, -50, 0])
+    metin = tmp_path / "a.txt"
+    metin.write_text("merhaba", encoding="utf-8")
+    monkeypatch.setattr(ek1_veri, "KOK", tmp_path)
+    monkeypatch.setattr(ek1_veri, "mediaspeech_ac", lambda klasor: klasor)
+    monkeypatch.setattr(ek1_veri, "mediaspeech_ciftleri", lambda acik: {"a": (flac, metin)})
+    ek1_veri.konusma_hazirla(tmp_path)
+    assert oku(tmp_path / "ek1" / "wav" / "konusma" / "mediaspeech_a.wav") == [100, -50, 0]
+
+
 # --- indirilmiş gerçek listeler ---
 
 VERI = KOK / "data"
@@ -128,3 +170,12 @@ def test_yeni_gercek_ses_klipleri_yukleyiciyi_yazar(listeler):
     for liste in (yeni, beden):
         klipler = [k for k in liste if k.kume == "gercek_ses"]
         assert all(k.ek["yukleyici"] == bilgiler[k.kaynak_id]["uploader"] for k in klipler)
+
+
+def test_yeni_gercek_ses_dosyalarinin_tepesi_eskilerle_ayni(listeler):
+    _, yeni, beden = listeler
+    for veri, liste in ((VERI / "ek1", yeni), (VERI / "ek1_beden", beden)):
+        for klip in liste:
+            if klip.kume == "gercek_ses":
+                tepe = np.abs(sf.read(veri / klip.yol, dtype="int16")[0].astype(int)).max()
+                assert tepe in (0, TEPE_GERCEK_SES), klip.id

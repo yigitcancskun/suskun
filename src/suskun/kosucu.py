@@ -10,13 +10,14 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import re
 import subprocess
 import sys
 import threading
 import time
 import tomllib
-from datetime import datetime
+from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 
@@ -25,6 +26,8 @@ import soundfile as sf
 
 from suskun import vad as vad_modulu
 from suskun.sozlesme import (
+    HIZ_ISINMA,
+    KOSU_BOLMELERI,
     Bolut,
     Cikti,
     Klip,
@@ -32,6 +35,8 @@ from suskun.sozlesme import (
     cikti_ekle,
     ciktilari_yaz,
     klipleri_oku,
+    kosu_oku,
+    kosu_yaz,
 )
 
 KOK = Path(__file__).resolve().parents[2]
@@ -44,10 +49,14 @@ PAKETLER = (
     "nvidia-cudnn-cu12",
 )
 # Devam ederken bunlardan biri değişmişse eski klasöre yazılmaz.
-AYAR_ANAHTARLARI = ("sistem", "bolme", "model", "cozumleme", "vad", "paketler")
+AYAR_ANAHTARLARI = ("sistem", "bolme", "model", "cozumleme", "vad", "manifestler")
 # Bunları GPU gerektirmeyen son işlem olarak Parça B üretir.
 SON_ISLEM = ("kelime", "silero_kelime")
 IZGARA = re.compile(r"(silero|ten)_e(\d{2})_k(\d+)")
+HIZ_KLIP = 105
+HIZ_EN_FAZLA_MIB = 2000
+HIZ_EN_FAZLA_YUK = 10
+ORNEKLEME_MS = 50
 
 
 class KosuHatasi(RuntimeError):
@@ -63,8 +72,6 @@ def _yoklari_cevir(ayar: dict) -> dict:
 
 def sistem_coz(ad: str, sistemler: dict, secim: dict | None) -> dict:
     """Koşu adından `{"sistem", "model", "cozumleme", "vad"}` üretir."""
-    if ad == "silero_e50_k0":
-        ad = "silero"
     if ad in SON_ISLEM:
         raise KosuHatasi(f"{ad}: son işlemdir, koşucu çalıştırmaz (Parça B)")
 
@@ -80,7 +87,7 @@ def sistem_coz(ad: str, sistemler: dict, secim: dict | None) -> dict:
 
     def serbest():
         damgali = sec("ham_serbest_zaman_damgasi")
-        return sabit("ham_serbest_damgali" if damgali else "ham_serbest_damgasiz")
+        return sabit("ham_serbest_zd1" if damgali else "ham_serbest_zd0")
 
     def temel():
         secilen = sec("temel")
@@ -89,7 +96,13 @@ def sistem_coz(ad: str, sistemler: dict, secim: dict | None) -> dict:
         return serbest() if secilen == "ham_serbest" else sabit("ham")
 
     def vad(tur, esik, en_az_konusma_ms):
-        return {"tur": tur, "esik": esik, "en_az_konusma_ms": en_az_konusma_ms} | sistemler["vad"]
+        return {
+            "ad": tur,
+            "surum": sistemler["vad_surumu"][tur],
+            "esik": esik,
+            "bitis_esigi": round(max(esik - 0.15, 0.01), 4),
+            "en_az_konusma_ms": en_az_konusma_ms,
+        } | sistemler["vad"]
 
     ses_kesici = None
     if ad in sistemler["sabit"]:
@@ -148,20 +161,33 @@ def klip_coz(model, ses: np.ndarray, sistem: dict, kesici=vad_modulu.konusma_ara
 # --- koşu ---
 
 
-def klipleri_topla(veri: Path, bolme: str) -> tuple[list[Klip], dict[str, str]]:
+def klipleri_topla(veri: Path, bolme: str) -> tuple[list[Klip], list[dict]]:
+    """Koşulacak klipler ve `kosu.json` için `manifestler` listesi."""
     dosyalar = sorted((veri / "manifest").glob("*.jsonl"))
     if not dosyalar:
         raise KosuHatasi(f"klip listesi yok: {veri / 'manifest'} (önce python -m suskun.veri)")
-    hepsi = [klip for dosya in dosyalar for klip in klipleri_oku(dosya)]
-    bolmeleri_dogrula(hepsi)
-    ozetler = {d.name: hashlib.sha256(d.read_bytes()).hexdigest() for d in dosyalar}
-    return [k for k in hepsi if k.bolme == bolme], ozetler
-
-
-def _json_yaz(yol: Path, veri: dict) -> None:
-    gecici = yol.with_name(yol.name + ".tmp")
-    gecici.write_text(json.dumps(veri, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(gecici, yol)
+    listeler = {d: klipleri_oku(d) for d in dosyalar}
+    bolmeleri_dogrula([k for liste in listeler.values() for k in liste])
+    if bolme == "hiz":
+        dosyalar = [d for d in dosyalar if d.stem == "konusma"]
+        adaylar = sorted(
+            (k for d in dosyalar for k in listeler[d] if k.bolme == "test"), key=lambda k: k.id
+        )
+        if len(adaylar) < HIZ_KLIP:
+            raise KosuHatasi(f"hiz koşusu için {HIZ_KLIP} konusma test klibi gerekli")
+        secilen = {d: adaylar[:HIZ_KLIP] for d in dosyalar}
+    else:
+        secilen = {d: [k for k in listeler[d] if k.bolme == bolme] for d in dosyalar}
+    manifestler = [
+        {
+            "kume": d.stem,
+            "yol": d.relative_to(veri).as_posix(),
+            "sha256": hashlib.sha256(d.read_bytes()).hexdigest(),
+            "klip_sayisi": len(secilen[d]),
+        }
+        for d in dosyalar
+    ]
+    return [k for d in dosyalar for k in secilen[d]], manifestler
 
 
 def onceki_ciktilar(yol: Path, sistem: str) -> list[Cikti]:
@@ -176,121 +202,133 @@ def onceki_ciktilar(yol: Path, sistem: str) -> list[Cikti]:
 
 
 def simdi() -> str:
-    return datetime.now().astimezone().isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def kos(
     klipler: list[Klip],
-    ozetler: dict[str, str],
+    manifestler: list[dict],
     sistem: dict,
     bolme: str,
     klasor: Path,
     model_yukle,
     ses_oku,
     ortam: dict,
+    olc,
+    izle=None,
     kesici=vad_modulu.konusma_araliklari,
-    bellek=None,
 ) -> dict:
-    """`ortam`: model kimliği, paketler, gpu ve git bilgisi (kosu.json'a yazılır)."""
+    """`ortam`: `kosu.json`'daki `model`, `gpu`, `ortam`, `git` alanları.
+
+    `olc()` model yüklenmeden önce kartın `{"once_mib", "once_yuk"}` değerini verir.
+    `izle()` kartı örnekleyen nesne döndürür; `bitir()` tepe MiB'dir.
+    """
     klasor.mkdir(parents=True, exist_ok=True)
     kosu_yolu, cikti_yolu = klasor / "kosu.json", klasor / "cikti.jsonl"
     yeni = {
-        "sema": 1,
+        "sozlesme_surumu": 1,
         "sistem": sistem["sistem"],
         "bolme": bolme,
         "model": ortam["model"],
         "cozumleme": sistem["cozumleme"],
         "vad": sistem["vad"],
-        "paketler": ortam["paketler"],
-        "gpu": ortam["gpu"],
-        "klip_listeleri": ozetler,
-        "klip_sayisi": len(klipler),
-        "hatali_klip_sayisi": None,
-        "gpu_bellek_mib": {"tepe_toplam": None, "tepe_pay": None},
-        "git_commit": ortam["git_commit"],
-        "baslangic": simdi(),
-        "bitis": None,
-        "oturumlar": [],
+        "manifestler": manifestler,
     }
-    if kosu_yolu.exists():
-        eski = json.loads(kosu_yolu.read_text(encoding="utf-8"))
+    eski = kosu_oku(kosu_yolu) if kosu_yolu.exists() else None
+    if eski and bolme == "hiz" and eski["durum"] == "suruyor":
+        # Yarıda kalan hız koşusu sürdürülmez, baştan başlar.
+        kosu_yolu.unlink()
+        cikti_yolu.unlink(missing_ok=True)
+        eski = None
+    if eski:
         degisen = [a for a in AYAR_ANAHTARLARI if eski[a] != yeni[a]]
-        degisen += [
-            f"klip listesi {ad}"
-            for ad, ozet in eski["klip_listeleri"].items()
-            if ozetler.get(ad) != ozet
-        ]
         if degisen:
             raise KosuHatasi(
                 f"{klasor}: ayar değişmiş ({', '.join(degisen)}). Bu klasöre yazılmaz; "
                 "eskisini başka yere taşıyın."
             )
-        for anahtar in ("baslangic", "git_commit", "oturumlar", "gpu_bellek_mib"):
-            yeni[anahtar] = eski[anahtar]
     elif cikti_yolu.exists():
         raise KosuHatasi(f"{klasor}: cikti.jsonl var ama kosu.json yok")
 
     ciktilar = onceki_ciktilar(cikti_yolu, sistem["sistem"])
     bitmis = {c.id for c in ciktilar}
     kalan = [k for k in klipler if k.id not in bitmis]
+    if eski and eski["durum"] == "bitti" and not kalan:
+        return eski
+
+    olcum = olc()
+    if bolme == "hiz" and (
+        olcum["once_mib"] > HIZ_EN_FAZLA_MIB or olcum["once_yuk"] > HIZ_EN_FAZLA_YUK
+    ):
+        raise KosuHatasi(
+            f"kart meşgul ({olcum['once_mib']} MiB, yük %{olcum['once_yuk']}): hız ölçülmez "
+            f"(sınır {HIZ_EN_FAZLA_MIB} MiB, %{HIZ_EN_FAZLA_YUK})"
+        )
+    if eski:
+        kayit = eski | {"durum": "suruyor", "bitis": None}
+        kayit["oturum_sayisi"] += 1
+        kayit["git"] = kayit["git"] | {"temiz": eski["git"]["temiz"] and ortam["git"]["temiz"]}
+    else:
+        kayit = yeni | {
+            "durum": "suruyor",
+            "baslangic": simdi(),
+            "bitis": None,
+            "oturum_sayisi": 1,
+            "sayim": {},
+            "bellek": {
+                "once_mib": olcum["once_mib"],
+                "tepe_mib": olcum["once_mib"],
+                "ornekleme_ms": ORNEKLEME_MS,
+            },
+            "gpu": ortam["gpu"] | {"once_yuk": olcum["once_yuk"]},
+            "ortam": ortam["ortam"],
+            "git": ortam["git"],
+        }
+
+    def kaydet():
+        kayit["sayim"] = {
+            "beklenen": len(klipler),
+            "yazilan": len(ciktilar),
+            "hatali": sum(c.hata is not None for c in ciktilar),
+            "isinma": HIZ_ISINMA if bolme == "hiz" else 0,
+        }
+        kosu_yaz(kosu_yolu, kayit)
+
     ciktilari_yaz(cikti_yolu, ciktilar)
-    oturum = {
-        "baslangic": simdi(),
-        "bitis": None,
-        "git_commit": ortam["git_commit"],
-        "git_kirli": ortam["git_kirli"],
-        "islenen": 0,
-        "gpu_once_mib": None,
-        "gpu_tepe_mib": None,
-    }
-    yeni["oturumlar"].append(oturum)
-    _json_yaz(kosu_yolu, yeni)
-
-    if kalan:
-        izleyici = bellek() if bellek else None
-        model = model_yukle()
-        # Isınma: ilk kliplerin süresine yükleme maliyeti karışmasın.
-        klip_coz(model, np.zeros(vad_modulu.HIZ, dtype=np.float32), sistem | {"vad": None})
-        with open(cikti_yolu, "a", encoding="utf-8", newline="\n") as dosya:
-            for klip in kalan:
-                t0 = None
-                try:
-                    ses = ses_oku(klip)
-                    t0 = time.perf_counter()
-                    metin, bolutler, konusma_s = klip_coz(model, ses, sistem, kesici)
-                    gecikme = (time.perf_counter() - t0) * 1000
-                    cikti = Cikti(
-                        klip.id, sistem["sistem"], metin, bolutler, gecikme, konusma_s, None
-                    )
-                except Exception as hata:  # noqa: BLE001 - tek klip koşuyu durdurmaz
-                    gecikme = (time.perf_counter() - t0) * 1000 if t0 else 0.0
-                    cikti = Cikti(
-                        klip.id,
-                        sistem["sistem"],
-                        "",
-                        [],
-                        gecikme,
-                        None,
-                        f"{type(hata).__name__}: {hata}",
-                    )
-                cikti_ekle(dosya, cikti)
-                ciktilar.append(cikti)
-                oturum["islenen"] += 1
-                if oturum["islenen"] % 100 == 0:
-                    print(f"  {sistem['sistem']}: {oturum['islenen']}/{len(kalan)}", flush=True)
+    kaydet()
+    izleyici = izle() if izle else None
+    try:
+        if kalan:
+            model = model_yukle()
+            # Isınma: ilk kliplerin süresine yükleme maliyeti karışmasın.
+            klip_coz(model, np.zeros(vad_modulu.HIZ, dtype=np.float32), sistem | {"vad": None})
+            with open(cikti_yolu, "a", encoding="utf-8", newline="\n") as dosya:
+                for klip in kalan:
+                    cikti = _klip_kos(model, klip, sistem, ses_oku, kesici)
+                    cikti_ekle(dosya, cikti)
+                    ciktilar.append(cikti)
+                    if len(ciktilar) % 100 == 0:
+                        print(f"  {sistem['sistem']}: {len(ciktilar)}/{len(klipler)}", flush=True)
+        kayit["durum"], kayit["bitis"] = "bitti", simdi()
+    finally:
         if izleyici:
-            once, tepe = izleyici.bitir()
-            oturum["gpu_once_mib"], oturum["gpu_tepe_mib"] = once, tepe
-            onceki = yeni["gpu_bellek_mib"]
-            yeni["gpu_bellek_mib"] = {
-                "tepe_toplam": max(tepe, onceki["tepe_toplam"] or 0),
-                "tepe_pay": max(tepe - once, onceki["tepe_pay"] or 0),
-            }
+            kayit["bellek"]["tepe_mib"] = max(izleyici.bitir(), kayit["bellek"]["tepe_mib"])
+        kaydet()
+    return kayit
 
-    oturum["bitis"] = yeni["bitis"] = simdi()
-    yeni["hatali_klip_sayisi"] = sum(c.hata is not None for c in ciktilar)
-    _json_yaz(kosu_yolu, yeni)
-    return yeni
+
+def _klip_kos(model, klip: Klip, sistem: dict, ses_oku, kesici) -> Cikti:
+    t0 = None
+    try:
+        ses = ses_oku(klip)
+        t0 = time.perf_counter()
+        metin, bolutler, konusma_s = klip_coz(model, ses, sistem, kesici)
+        gecikme = (time.perf_counter() - t0) * 1000
+        return Cikti(klip.id, sistem["sistem"], metin, bolutler, gecikme, konusma_s, None)
+    except Exception as hata:  # noqa: BLE001 - tek klip koşuyu durdurmaz
+        gecikme = (time.perf_counter() - t0) * 1000 if t0 else 0.0
+        mesaj = f"{type(hata).__name__}: {hata}"
+        return Cikti(klip.id, sistem["sistem"], "", [], gecikme, None, mesaj)
 
 
 # --- gerçek ortam ---
@@ -303,8 +341,8 @@ def cuda_dll_yollarini_ekle() -> None:
     os.environ["PATH"] = os.pathsep.join(ekler + [os.environ["PATH"]])
 
 
-class BellekIzleyici:
-    """Kartın toplam kullanımını örnekler (WDDM süreç başına bellek bildirmiyor)."""
+class Kart:
+    """NVML ile kartın toplam kullanımı (Windows süreç başına bellek bildirmiyor)."""
 
     def __init__(self):
         import pynvml
@@ -312,38 +350,43 @@ class BellekIzleyici:
         self.nvml = pynvml
         pynvml.nvmlInit()
         self.kart = pynvml.nvmlDeviceGetHandleByIndex(0)
-        self.once = self.tepe = self.kullanim()
+
+    def kullanim_mib(self) -> int:
+        return self.nvml.nvmlDeviceGetMemoryInfo(self.kart).used // 2**20
+
+    def bilgi(self) -> dict:
+        return {
+            "ad": self.nvml.nvmlDeviceGetName(self.kart),
+            "surucu": self.nvml.nvmlSystemGetDriverVersion(),
+            "toplam_mib": self.nvml.nvmlDeviceGetMemoryInfo(self.kart).total // 2**20,
+        }
+
+    def olc(self, saniye: float = 5.0) -> dict:
+        """Kartın kullanımını ve `saniye` boyunca ortalama yükünü ölçer."""
+        yukler, mib = [], []
+        for _ in range(int(saniye / 0.2)):
+            yukler.append(self.nvml.nvmlDeviceGetUtilizationRates(self.kart).gpu)
+            mib.append(self.kullanim_mib())
+            time.sleep(0.2)
+        return {"once_mib": max(mib), "once_yuk": round(sum(yukler) / len(yukler), 1)}
+
+
+class Izleyici:
+    def __init__(self, kart: Kart):
+        self.kart = kart
+        self.tepe = kart.kullanim_mib()
         self.dur = threading.Event()
         self.is_parcacigi = threading.Thread(target=self._ornekle, daemon=True)
         self.is_parcacigi.start()
 
-    def kullanim(self) -> int:
-        return self.nvml.nvmlDeviceGetMemoryInfo(self.kart).used // 2**20
-
-    def gpu(self) -> dict:
-        return {
-            "ad": self.nvml.nvmlDeviceGetName(self.kart),
-            "surucu": self.nvml.nvmlSystemGetDriverVersion(),
-        }
-
     def _ornekle(self):
-        while not self.dur.wait(0.05):
-            self.tepe = max(self.tepe, self.kullanim())
+        while not self.dur.wait(ORNEKLEME_MS / 1000):
+            self.tepe = max(self.tepe, self.kart.kullanim_mib())
 
-    def bitir(self) -> tuple[int, int]:
+    def bitir(self) -> int:
         self.dur.set()
         self.is_parcacigi.join()
-        return self.once, self.tepe
-
-
-def gpu_bosalana_kadar_bekle(sinir_mib: int) -> dict:
-    """Kartı başkası kullanıyorsa sıraya girer. Kart bilgisini döndürür."""
-    izleyici = BellekIzleyici()
-    izleyici.bitir()
-    while (dolu := izleyici.kullanim()) > sinir_mib:
-        print(f"GPU'da {dolu} MiB dolu (> {sinir_mib}); 60 sn bekliyorum", flush=True)
-        time.sleep(60)
-    return izleyici.gpu()
+        return self.tepe
 
 
 def git(*argumanlar) -> str:
@@ -361,8 +404,8 @@ def model_klasoru(tanim: dict) -> Path:
     klasor = KOK / tanim["klasor"]
     if (klasor / "model.bin").exists():
         return klasor
-    if tanim["klasor"] == "models/mubit-ct2":
-        raise KosuHatasi("Mubit çevrilmemiş: scripts/mubit_cevir.py")
+    if tanim.get("cevrilmis"):
+        raise KosuHatasi(f"{tanim['klasor']} yok: scripts/mubit_cevir.py")
     from huggingface_hub import snapshot_download
 
     snapshot_download(tanim["depo"], revision=tanim["commit"], local_dir=klasor)
@@ -371,23 +414,38 @@ def model_klasoru(tanim: dict) -> Path:
 
 def main(argumanlar=None) -> None:
     ayirici = argparse.ArgumentParser(prog="python -m suskun.kosucu")
-    ayirici.add_argument("--bolme", required=True, choices=["dev", "test"])
+    ayirici.add_argument("--bolme", required=True, choices=KOSU_BOLMELERI)
     ayirici.add_argument("--sistem", required=True, nargs="+")
     ayirici.add_argument(
-        "--en-fazla-dolu", type=int, default=2500, help="başlamadan önce GPU'da dolu MiB sınırı"
+        "--en-fazla-dolu",
+        type=int,
+        default=2500,
+        help="dev/test: kartta bundan fazla MiB doluysa boşalana kadar bekle",
     )
     secenekler = ayirici.parse_args(argumanlar)
+    bolme = secenekler.bolme
     os.environ.setdefault("HF_HOME", str(KOK / "models" / "hf"))
+    if bolme == "hiz" and len(secenekler.sistem) != 1:
+        raise KosuHatasi("hiz koşusunda her süreçte tek sistem ölçülür")
 
     sistemler = toml_oku(KOK / "configs" / "sistemler.toml")
     secim_yolu = KOK / "configs" / "secim.toml"
     secim = toml_oku(secim_yolu) if secim_yolu.exists() else None
     # Hatalı ad varsa hiçbir koşu başlamadan söylensin.
     cozulen = [sistem_coz(ad, sistemler, secim) for ad in secenekler.sistem]
-    klipler, ozetler = klipleri_topla(KOK / "data", secenekler.bolme)
+    klipler, manifestler = klipleri_topla(KOK / "data", bolme)
 
     cuda_dll_yollarini_ekle()
     from faster_whisper import WhisperModel
+
+    kart = Kart()
+
+    def olc():
+        # Hız koşusu beklemez, meşgulse reddeder (kos içinde); diğerleri sıraya girer.
+        while bolme != "hiz" and (dolu := kart.kullanim_mib()) > secenekler.en_fazla_dolu:
+            print(f"GPU'da {dolu} MiB dolu; 60 sn bekliyorum", flush=True)
+            time.sleep(60)
+        return kart.olc()
 
     def ses_oku(klip):
         ses, hiz = sf.read(KOK / "data" / klip.yol, dtype="float32")
@@ -399,29 +457,39 @@ def main(argumanlar=None) -> None:
         tanim = sistemler["model"][sistem["model"]]
         yol = model_klasoru(tanim)
         ortam = {
-            "model": {"ad": sistem["model"], "depo": tanim["depo"], "commit": tanim["commit"]},
-            "paketler": {ad: version(ad) for ad in PAKETLER},
-            "gpu": gpu_bosalana_kadar_bekle(secenekler.en_fazla_dolu),
-            "git_commit": git("rev-parse", "HEAD"),
-            "git_kirli": bool(git("status", "--porcelain")),
+            "model": {
+                "ad": tanim["depo"],
+                "commit": tanim["commit"],
+                "yerel_yol": tanim["klasor"] if tanim.get("cevrilmis") else None,
+                "hesap_turu": "float16",
+            },
+            "gpu": kart.bilgi(),
+            "ortam": {
+                "isletim_sistemi": platform.platform(),
+                "python": platform.python_version(),
+                "paketler": {ad: version(ad) for ad in PAKETLER},
+            },
+            "git": {
+                "commit": git("rev-parse", "HEAD"),
+                "temiz": not git("status", "--porcelain"),
+            },
         }
-        print(f"{sistem['sistem']} ({secenekler.bolme}): {len(klipler)} klip", flush=True)
+        if bolme == "test" and not ortam["git"]["temiz"]:
+            raise KosuHatasi("test koşusu için çalışma ağacı temiz olmalı")
+        print(f"{sistem['sistem']} ({bolme}): {len(klipler)} klip", flush=True)
         sonuc = kos(
             klipler,
-            ozetler,
+            manifestler,
             sistem,
-            secenekler.bolme,
-            KOK / "runs" / "asama1" / secenekler.bolme / sistem["sistem"],
+            bolme,
+            KOK / "runs" / "asama1" / bolme / sistem["sistem"],
             lambda yol=yol: WhisperModel(str(yol), device="cuda", compute_type="float16"),
             ses_oku,
             ortam,
-            bellek=BellekIzleyici,
+            olc,
+            izle=lambda: Izleyici(kart),
         )
-        print(
-            f"  bitti: {sonuc['oturumlar'][-1]['islenen']} yeni, "
-            f"hatalı {sonuc['hatali_klip_sayisi']}, bellek {sonuc['gpu_bellek_mib']}",
-            flush=True,
-        )
+        print(f"  {sonuc['durum']}: {sonuc['sayim']}, bellek {sonuc['bellek']}", flush=True)
 
 
 if __name__ == "__main__":

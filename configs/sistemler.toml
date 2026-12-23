@@ -10,6 +10,7 @@ klasor = "models/turbo"
 depo = "MubitLabs/Mubit-Whisper-Large-v3-Turbo-AntiHallucination"
 commit = "1157c9fb6f070efaf2b1dff01885aa3c67013707"
 klasor = "models/mubit-ct2"
+cevrilmis = true
 
 # Bütün sistemlerde aynı olan çözümleme ayarları.
 [ortak]
@@ -22,21 +23,23 @@ compression_ratio_threshold = "yok"
 hallucination_silence_threshold = "yok"
 no_speech_threshold = "yok"
 log_prob_threshold = "yok"
+suppress_tokens = [-1]
+word_timestamps = false
 
-# Sabit sistemler. Buradaki alanlar [ortak] üzerine yazılır.
+# Sabit sistemler (zd1: zaman damgası açık, zd0: kapalı). Buradaki alanlar [ortak] üzerine yazılır.
 [sabit.ham]
 suppress_blank = true
 without_timestamps = false
 
-[sabit.ham_damgasiz]
+[sabit.ham_zd0]
 suppress_blank = true
 without_timestamps = true
 
-[sabit.ham_serbest_damgali]
+[sabit.ham_serbest_zd1]
 suppress_blank = false
 without_timestamps = false
 
-[sabit.ham_serbest_damgasiz]
+[sabit.ham_serbest_zd0]
 suppress_blank = false
 without_timestamps = true
 
@@ -53,3 +56,7 @@ log_prob_threshold = -1.0
 [vad]
 en_az_sessizlik_ms = 2000
 kenar_payi_ms = 400
+
+[vad_surumu]
+silero = "silero_vad_v6 (faster-whisper 1.2.1)"
+ten = "2.1.0 (d3bf5b1719f89e81c91d42c9bdc6b23fa5cf6a76)"

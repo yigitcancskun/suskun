@@ -4,10 +4,16 @@
 sınırı olmadan) olasılık dizisi alan halidir; testler ikisinin aynı sonucu verdiğini sınar.
 """
 
+import ctypes
+from pathlib import Path
+
 import numpy as np
 
 HIZ = 16000
 SILERO_PENCERE = 512
+TEN_PENCERE = 256
+# TEN deposu git dışındadır; README'deki sabit commit ile klonlanır.
+TEN_DLL = Path(__file__).resolve().parents[2] / "models/ten-vad/lib/Windows/x64/ten_vad.dll"
 
 
 def araliklar(
@@ -69,11 +75,38 @@ def silero_olasiliklari(ses: np.ndarray) -> tuple[np.ndarray, int]:
     return np.ravel(get_vad_model()(dolgulu)), SILERO_PENCERE
 
 
-OLASILIK_KAYNAKLARI = {"silero": silero_olasiliklari}
+def ten_olasiliklari(ses: np.ndarray) -> tuple[np.ndarray, int]:
+    """TEN VAD'in hazır Windows DLL'i; her klip için yeni (durumsuz) bir tutamaç açılır."""
+    dll = ctypes.CDLL(str(TEN_DLL))
+    tutamac = ctypes.c_void_p()
+    if dll.ten_vad_create(ctypes.byref(tutamac), ctypes.c_size_t(TEN_PENCERE), ctypes.c_float(0.5)):
+        raise RuntimeError("ten_vad_create başarısız")
+    pcm = np.clip(np.round(ses * 32768), -32768, 32767).astype(np.int16)
+    pcm = np.pad(pcm, (0, -len(pcm) % TEN_PENCERE))
+    olasilik, bayrak = ctypes.c_float(), ctypes.c_int()
+    olasiliklar = np.empty(len(pcm) // TEN_PENCERE, dtype=np.float32)
+    try:
+        for i in range(len(olasiliklar)):
+            cerceve = pcm[i * TEN_PENCERE : (i + 1) * TEN_PENCERE]
+            if dll.ten_vad_process(
+                tutamac,
+                cerceve.ctypes.data_as(ctypes.POINTER(ctypes.c_int16)),
+                ctypes.c_size_t(TEN_PENCERE),
+                ctypes.byref(olasilik),
+                ctypes.byref(bayrak),
+            ):
+                raise RuntimeError("ten_vad_process başarısız")
+            olasiliklar[i] = olasilik.value
+    finally:
+        dll.ten_vad_destroy(ctypes.byref(tutamac))
+    return olasiliklar, TEN_PENCERE
+
+
+OLASILIK_KAYNAKLARI = {"silero": silero_olasiliklari, "ten": ten_olasiliklari}
 
 
 def konusma_araliklari(ses: np.ndarray, vad: dict) -> list[dict]:
-    olasiliklar, pencere = OLASILIK_KAYNAKLARI[vad["tur"]](ses)
+    olasiliklar, pencere = OLASILIK_KAYNAKLARI[vad["ad"]](ses)
     return araliklar(
         olasiliklar,
         pencere,

@@ -1,6 +1,6 @@
-# Ek ölçüm 1: iki hazır çözüm birlikte (sürüm 1, 24 Aralık 2026)
+# Ek ölçüm 1: iki hazır çözüm birlikte (sürüm 2, 24 Aralık 2026)
 
-> **Bu ölçüm, birinci aşamanın sonuçları görüldükten sonra tasarlandı.** Birinci aşamanın kararını değiştirmez. Aşağıdaki seçim kuralları ve karar koşulları, bu ölçümün koşularından önce sabitlenir.
+> **Bu ölçüm, birinci aşamanın sonuçları görüldükten sonra tasarlandı.** Birinci aşamanın kararını değiştirmez. Aşağıdaki seçim kuralları ve karar koşulları, bu ölçümün koşularından önce sabitlenir. Sürüm 2 de yeni kayıtlarda hiçbir model çalıştırılmadan önce yazıldı; ne değiştiği [bölüm 10](#10-değişiklikler)'dadır.
 
 Terimler, ölçüler ve ortak ayarlar için [tasarım belgesine](tasarim.md) bakın. Bu belge yalnızca farkları anlatır.
 
@@ -18,6 +18,8 @@ Birinci aşamada iki hazır çözüm, konuşma içermeyen 948 `test` klibinde uy
 İkisi farklı kliplerde yanılıyor. Soru şu: **Birlikte çalıştırıldıklarında, `silero_ayarli`nın tek başına yaptığından belirgin biçimde az mı uyduruyorlar, üstelik konuşmayı bozmadan?**
 
 Tablodaki 3 klip birlikte çalışmanın sonucu değildir, yalnızca bir tahmindir. Birlikte çalıştıklarında Mubit sesin tamamını değil, VAD'ın bıraktığı parçayı duyar.
+
+"Belirgin biçimde az" ve "bozmadan" ifadelerinin ölçüsü [bölüm 6](#6-karar)'dadır.
 
 Üst sınır ise bellidir. VAD konuşma bulamazsa model hiç çalışmaz. `silero_ayarli` 948 klibin 35'inde konuşma buldu; demek ki arkasına hangi model konursa konsun o kümede en fazla 35 klipte metin çıkabilir.
 
@@ -75,7 +77,7 @@ Birinci aşamanın klipleri de FSD50K'nın `eval` bölümündendir. Aynı bölü
 | Gürültü | S'den etiketi yok, `Music` etiketi yok |
 | Beden | B'den en az bir etiketi var; S'nin B dışında kalan etiketlerinden yalnız `Human_voice` olabilir; `Music` etiketi yok; gürültü grubuna seçilmemiş |
 
-**Sıra:** Her grupta klipler `sha1(fname)` değerine göre artan sırayla alınır. Bir yükleyiciden en çok 3 klip alınır. 30 saniyeyi aşan klip atlanır ve kaydedilir.
+**Sıra:** Her grupta klipler `sha1(fname)` değerine göre artan sırayla alınır. Bir yükleyiciden grup başına en çok 3 klip alınır; aynı kişinin hem müzik hem gürültü grubunda klibi olabilir. 30 saniyeyi aşan klip atlanır ve kaydedilir.
 
 **Sağlama:** Seçilen kimlikler seçim sırasıyla, aralarına `\n` konarak (sona konmadan) UTF-8 olarak birleştirilir.
 
@@ -97,7 +99,7 @@ Müzik havuzu 316 klip olduğu için grup başına 300 klip alındı.
 
 ### 4.3 Klip listeleri
 
-Yeni listelerde `lisans` alanı klibin kendi lisansını taşır. Birinci aşamanın listeleri değiştirilmez.
+Yeni listelerde `lisans` alanı klibin kendi lisansını taşır. FSD50K kliplerinde `ek.yukleyici` alanı klibi yükleyen kişiyi tutar; 600 klip 430 yükleyiciden gelir. Bu alan boşsa karar üretilmez. Birinci aşamanın listeleri değiştirilmez.
 
 ## 5. Koşular
 
@@ -117,16 +119,35 @@ Aşağıdaki koşulların hepsi tutarsa kod `BIRLIKTE_DAHA_IYI` olur:
 
 | | Kayıtlar | Koşul |
 |---|---|---|
-| 1 | Doğrulama, `gercek_ses` | `silero_mubit`in uydurma oranı `silero_ayarli`nınkinden düşüktür: eşleştirilmiş farkın %95 aralığının üst ucu sıfırın altındadır. Ses etiketleri hariç ve dahil, ikisinde de tutmalıdır. |
-| 2 | Doğrulama, `konusma` | WER, `ham`a göre en çok 0,5 puan kötüdür. |
-| 3 | Keşif | `ham`a göre `kisik` silinme en çok 2 puan, kalıp kaybı en çok %5 kötüdür. |
+| 1a | Doğrulama, `gercek_ses` | `silero_mubit`in uydurma oranı `silero_ayarli`nınkinden en az 1 puan düşüktür (600 klipte en az 6 klip). |
+| 1b | Doğrulama, `gercek_ses` | Eşleştirilmiş farkın %95 aralığının üst ucu sıfırın altındadır. Aralık yükleyiciye göre kümelenir. |
+| 2 | Doğrulama, `konusma` | WER, `ham`a göre de `silero_ayarli`ya göre de en çok 0,5 puan kötüdür. |
+| 3a | Keşif, `kisik` | Silinme, `ham`a göre de `silero_ayarli`ya göre de en çok 2 puan kötüdür. |
+| 3b | Keşif, `kalip` | Kalıp kaybı, `ham`a göre de `silero_ayarli`ya göre de en çok %5'tir. |
 
-- 1. koşulda oran yalnızca `gercek_ses`ten hesaplanır, `kuyruk` girmez. Aralık, tasarım belgesindeki bootstrap yöntemiyle bulunur.
-- 2. ve 3. koşulda birinci aşamadaki gibi nokta tahmini kullanılır. `kisik` ve `kalip` için yeni kayıt olmadığından eski kayıtlar kullanılır.
-- Koşullardan biri tutmazsa kod `BIRLIKTE_GEREKMEZ` olur. Tavsiye `silero_ayarli` olarak kalır ve tutmayan koşul yazılır.
-- Bir koşu eksik, bitmemiş veya hatalıysa ya da klip listelerinin sha256 değerleri sistemler arasında aynı değilse karar üretilmez.
+**Hesap**
+- 1a ve 1b, ses etiketleri hariç ve dahil sayımın ikisinde de tutmalıdır. Oran yalnızca `gercek_ses`ten hesaplanır, `kuyruk` girmez.
+- 1a, 2, 3a ve 3b'de nokta tahmini kullanılır. Sınır değerin kendisi koşulu sağlar: tam 1 puan düşüş yeterlidir, tam 0,5 puan kötüleşme kabul edilir. Karşılaştırma yuvarlanmamış kesirlerle yapılır.
+- 1b'de tasarım belgesindeki bootstrap kullanılır (2.000 tekrar, tohum 0), ama klip yerine yükleyici seçilir. Bir yükleyicinin müzik ve gürültü klipleri tek küme sayılır.
+- Kalıp kaybı görelidir: 1 − (`silero_mubit`in yakaladığı / karşılaştırılan sistemin yakaladığı).
+- `kisik` ve `kalip` için yeni kayıt olmadığından eski kayıtlar kullanılır.
 
-**Eğitim sorusu ne zaman yeniden açılır?** `silero_mubit`in doğrulama kayıtlarındaki uydurma oranının %95 alt sınırı %5'i aşarsa (600 klipte 41 ve üstü). Bu, hazır çözümlerin yeni kayıtlarda tutmadığını gösterir.
+**Neden bu koşullar?**
+- **En az 1 puan:** `silero_mubit` ile `silero_ayarli`nın VAD'ı aynıdır. Ham model, VAD'ın geçirdiği konuşmasız kliplerin neredeyse hepsinde metin ürettiği için birleşimin daha az uydurması baştan beklenir. Yalnızca aralığa bakılsaydı farklı yükleyicilerden 4 klip bile yeterdi. Asıl soru farkın olup olmadığı değil, model değiştirmeye değecek kadar büyük olup olmadığıdır. 1 puan, konuşma içermeyen 100 kayıtta 1 uydurma demektir; bir kaynaktan alınmadı, bu tasarımda seçildi.
+- **Yükleyiciye göre kümeleme:** Aynı kişinin kayıtları birbirine benzeyebilir. Klipler bağımsız sayılırsa aralık olduğundan dar çıkar ve "daha iyi" demek kolaylaşır.
+- **İki karşılaştırma:** Birleşim, `silero_ayarli`nın yerine önerilecektir. Yalnızca `ham`a bakılsaydı, `silero_ayarli`dan belirgin biçimde kötü yazan bir birleşim de güvenli görünebilirdi.
+
+**Diğer durumlar**
+- Koşullardan biri tutmazsa kod `BIRLIKTE_GEREKMEZ` olur. Tavsiye `silero_ayarli` olarak kalır ve tutmayan koşullar yazılır.
+- Şu durumlarda karar üretilmez: bir koşu eksik, bitmemiş veya hatalıysa; klip listelerinin sha256 değerleri sistemler arasında veya `configs/ek1.toml` ile aynı değilse; `silero_mubit` ile `silero_ayarli`nın `vad_konusma_s` değerleri herhangi bir klipte farklıysa.
+
+### Eğitim sorusu
+
+`silero_mubit`in doğrulama kayıtlarındaki uydurma oranının %95 alt sınırı (Wilson) %5'i aşarsa eğitim sorusu yeniden açılır. 600 klipte bu, 41 ve üstü demektir. Hazır çözümlerin yeni kayıtlarda tutmadığını gösterir.
+
+- Hesap ses etiketleri hariç ve dahil ayrı ayrı yapılır. İkisi farklı sonuç verirse kararı proje sahibi verir.
+- Wilson aralığı klipleri bağımsız sayar, yani biraz dar olabilir. Burada bu, soruyu daha kolay açar.
+- **Sorunun açılmaması, eğitimin gereksiz olduğunu göstermez.** Ölçüt yalnızca büyük bir başarısızlığı yakalar: gerçek oran %6 ise soru yaklaşık %22, %7 ise %59, %8 ise %87 olasılıkla açılır. Rapor bu yüzden oranın üst sınırını da yazar.
 
 **%5 sınırı yeniden sınanmaz.** `silero_ayarli`nın yeni oranı eskisinin yanına yazılır, ama birinci aşamadaki "üst sınır ≤ %5" koşulu burada uygulanmaz. Gerçek oran yine %3,5 olsa bile 600 klipte üst sınır yaklaşık %60 olasılıkla %5'i aşar; bu, örneklemin küçüklüğünden gelir.
 
@@ -134,18 +155,19 @@ Aşağıdaki koşulların hepsi tutarsa kod `BIRLIKTE_DAHA_IYI` olur:
 
 1. **İlk cümle:** "Bu ölçüm birinci aşamanın sonuçları görüldükten sonra tasarlandı ve birinci aşamanın kararını değiştirmez." Ardından kod ve tek cümlelik açıklama.
 2. **Doğrulama tablosu:** Dört sistem; uydurma oranı (müzik, gürültü ve toplam; etiketler hariç ve dahil) ve WER. Aralıklar parantez içindedir.
-3. **Koşullar:** Üç koşulun her biri için ölçülen değer ve tutup tutmadığı.
+3. **Koşullar:** Her koşul ve her karşılaştırma için ölçülen değer ve tutup tutmadığı. Eğitim sorusunun sonucu, oranın alt ve üst sınırıyla birlikte; açılmadıysa bunun "eğitim gereksiz" demek olmadığı da yazılır.
 4. **Beden sesleri:** Ayrı tablo ve üretilen metinler. Karara girmez, çünkü öksürüğü "öhö öhö" diye yazmak uydurma cümle değildir.
-5. **Keşif:** Eski kayıtlardaki sonuçlar, `kuyruk` dahil.
+5. **Keşif:** Dört sistemin eski kayıtlardaki sonuçları, `kuyruk` dahil.
 6. **Kalan hatalar:** `silero_mubit`in boş bırakmadığı bütün yeni konuşmasız klipler ve metinleri.
-7. **Sınırlar:** Bölüm 9.
+7. **Koşu kaydı:** Her koşunun git commit'i, birinci aşamadan alınan koşular dahil.
+8. **Sınırlar:** Bölüm 9.
 
 ## 8. Denetim
 
 - Seçim iki kez çalıştırılınca aynı listeler çıkar; klip sayıları ve sağlamalar tutar.
 - Yeni ve eski `gercek_ses` listeleri arasında ortak kimlik ve ortak yükleyici olmadığı testle gösterilir.
 - Hatalı klip sayısı 0'dır.
-- Eski kayıtlarda `silero_mubit`in `vad_konusma_s` değerleri `silero_ayarli`nınkilerle klip klip aynıdır. Değilse iki sistemin VAD'ı aynı değildir.
+- Yeni kayıtlarda, beden seslerinde ve eski kayıtlarda `silero_mubit`in `vad_konusma_s` değerleri `silero_ayarli`nınkilerle klip klip aynıdır. Değilse iki sistemin VAD'ı aynı değildir ve karar üretilmez.
 - Sayılar, ölçümü koşandan başka biri tarafından denetlenir.
 
 ## 9. Sınırlar
@@ -155,6 +177,24 @@ Aşağıdaki koşulların hepsi tutarsa kod `BIRLIKTE_DAHA_IYI` olur:
 - Söylenen kalıplar yine yapay sesle ölçülür. MediaSpeech'in 2.513 kaydından yalnızca 18'inde böyle bir kalıp geçiyor, bu da oran vermeye yetmez.
 - 30 saniyeden uzun kayıt ve fısıltı ölçülmez.
 - `silero_mubit`in hızı ve bellek kullanımı ölçülmez.
+- Uydurma oranlarının yanındaki aralıklar klipleri bağımsız sayar. MediaSpeech kayıtlarının hangi videodan geldiği de bilinmiyor; bu yüzden WER farkının aralığı olduğundan dar olabilir.
+
+## 10. Değişiklikler
+
+**Sürüm 2 (24 Aralık 2026).** Kod ve tanım, koşulardan önce ölçümü yazmayan biri tarafından denetlendi. Bu sürüm yazılırken yeni kayıtlarda hiçbir model çalıştırılmamıştı; `silero_mubit` yalnızca birinci aşamanın 8 `dev` klibinde, çalışıp çalışmadığı görülsün diye denenmişti.
+
+| Konu | Sürüm 1 | Sürüm 2 |
+|---|---|---|
+| En küçük fark | Yoktu, sıfırdan küçük olması yetiyordu | En az 1 puan |
+| Fark aralığı | Klibe göre | Yükleyiciye göre kümeli |
+| WER, `kisik` ve kalıp sınırları | Yalnızca `ham`a göre | `ham`a ve `silero_ayarli`ya göre |
+| Eğitim sorusunda iki sayım ayrışırsa | Yazmıyordu | Proje sahibi karar verir |
+| Eğitim sorusu açılmazsa | Anlamı yazmıyordu | "Eğitim gereksiz" demek değildir |
+| `vad_konusma_s` eşitliği | Yalnızca eski kayıtlarda | Bütün kayıtlarda |
+| Keşif tablosu | Hangi sistemlerin yer aldığı yazmıyordu | Dört sistem |
+| Koşuların commit'i | Rapora yazılmıyordu | Yazılır |
+
+Seçim kuralları, klipler ve sistemler değişmedi. İlk üç değişikliğin üçü de `BIRLIKTE_DAHA_IYI` sonucunu zorlaştırır.
 
 ## Kaynaklar
 

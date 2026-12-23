@@ -1,4 +1,4 @@
-# Suskun: tasarım belgesi (sürüm 10, 24 Aralık 2026)
+# Suskun: tasarım belgesi (sürüm 11, 24 Aralık 2026)
 
 Bu belge neyin, neden ve nasıl ölçüleceğini anlatır; kod içermez. Kararlar ve sınırlar, ölçüm koşulmadan önce burada sabitlenir.
 
@@ -417,7 +417,7 @@ Tek sayfalık demo: aynı ses kaydı, solda ham Whisper, sağda Suskun. Ziyaret�
 
 ## 11. Sonradan düzeltilenler
 
-Birinci aşamanın sonuçları 24 Aralık 2026'da görüldü. Aşağıdaki düzeltmeler aynı gün, sonuçlardan sonra yapıldı. Hiçbiri karar kuralını, sınırları, klip listelerini veya raporlanan sayıları değiştirmez.
+Birinci aşamanın sonuçları 24 Aralık 2026'da görüldü. Aşağıdaki düzeltmeler aynı gün, sonuçlardan sonra yapıldı. Hiçbiri karar kuralını, sınırları, klip listelerini veya raporlanan sayıları değiştirmez. Tablo sürüm 10'un düzeltmelerini gösterir; sürüm 11 yalnızca sonucun sınıra yakınlığını anlatan [bölüm 11.5](#115-sonucun-5-sınırına-yakınlığı)'i ekledi.
 
 | Konu | Sürüm 9'da yazan | Sürüm 10'daki düzeltme |
 |---|---|---|
@@ -454,6 +454,26 @@ Model kartı 24 Aralık 2026'da yeniden okundu:
 ### 11.4 Ek ölçüm
 
 Sonuçlar görüldükten sonra, `silero_ayarli` ile `mubit`in birlikte çalıştırılmasını yeni kayıtlarda sınayan ayrı bir ölçüm tasarlandı. Tanımı [ek ölçüm belgesindedir](ek1.md). Birinci aşamanın kararını değiştirmez.
+
+### 11.5 Sonucun %5 sınırına yakınlığı
+
+Birinci aşamada K ile `RAKIP_COZUYOR`, K_tüm ile `RAKIP_YAKIN` kodu çıktı. İkisini ayıran şey, `silero_ayarli`nın `gercek_ses`teki uydurma oranının %95 üst sınırının %5'i aşıp aşmadığıdır. **İki sayım da bu sınıra çok yakındır.** Bu yüzden kodlardan hiçbiri "sorun kesin çözüldü" ya da "kesin çözülmedi" diye okunmamalıdır.
+
+Karar kuralı klipleri bağımsız sayan Wilson aralığını kullanır ve bu, ölçümden önce sabitlenmişti. Oysa 948 klip 570 yükleyiciden gelir; bir yükleyicinin en çok 16 klibi vardır ve bunlar birbirine benzeyebilir. Sonuçlardan sonra, yükleyiciyi hesaba katan yöntemlerle üst sınır yeniden hesaplandı:
+
+| Yöntem | K (33 klip) | K_tüm (35 klip) |
+|---|---:|---:|
+| **Wilson, klibe göre (kararda kullanılan)** | **%4,85** | **%5,09** |
+| Wilson, yükleyiciye göre düzeltilmiş | %4,91 | %5,19 |
+| Bootstrap, yükleyiciye göre: yüzdelik | %4,74 | %5,02 |
+| Bootstrap, yükleyiciye göre: BCa | %4,87 | %5,15 |
+| Bootstrap, yükleyiciye göre: bootstrap-t | %4,91 | %5,20 |
+
+- Bu yöntemlerin hepsinde K sınırın altında, K_tüm üstünde kaldı. Ama K'nin payı yalnızca 0,09 ile 0,26 puandır.
+- **K'nin kodunu birkaç klip belirliyor.** Kararda kullanılan yöntemle 34 klip sınırın altında (%4,97), 35 klip üstündedir; yani 2 klip daha uydurulsaydı K de `RAKIP_YAKIN` verirdi. Yükleyiciye göre düzeltilmiş Wilson ile 1 klip yeterdi.
+- Bootstrap değerleri 200.000 tekrarla hesaplandı. 1.000 tekrarda yüzdelik sınır rastgeleliğe bağlı olarak yaklaşık ±0,1 puan oynar; sınıra bu kadar yakınken az tekrar yanıltabilir.
+
+**Sonuca etkisi:** İki kod da ikinci aşamayı kendiliğinden başlatmaz. Kodların ayrıştığı durumda seçim zaten proje sahibinindir. Güvenle söylenebilen şudur: `silero_ayarli` uydurmayı %96,1'den %3,5'e indirdi ve gerçek oranın üst sınırı %5 dolayındadır.
 
 ## Ek A. Seslendirilecek 40 cümle (`configs/cumleler.txt`)
 

@@ -1,4 +1,4 @@
-"""Ortak sözleşme (docs/tasarim.md bölüm 6): klip listesi ve sistem çıktısı.
+"""Ortak sözleşme (docs/tasarim.md bölüm 6): klip listesi, sistem çıktısı ve koşu kaydı.
 
 Kayıtlar kurulurken doğrulanır; geçersiz kayıt `SozlesmeHatasi` verir.
 Dosyalar JSONL'dir: UTF-8, satır sonu LF, alan sırası sabit (aynı kayıtlar aynı baytlar).
@@ -7,8 +7,10 @@ Dosyalar JSONL'dir: UTF-8, satır sonu LF, alan sırası sabit (aynı kayıtlar 
 import json
 import math
 import os
+import re
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, fields
+from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 KUMELER = (
@@ -200,10 +202,14 @@ def _yaz(sinif, yol: str | os.PathLike, kayitlar: Iterable) -> None:
     _sart(all(isinstance(k, sinif) for k in kayitlar), f"yalnız {sinif.__name__} yazılır")
     _benzersiz(kayitlar)
     satirlar = [json.dumps(asdict(k), ensure_ascii=False, allow_nan=False) + "\n" for k in kayitlar]
-    yol = Path(yol)
+    _dosya_yaz(Path(yol), "".join(satirlar))
+
+
+def _dosya_yaz(yol: Path, icerik: str) -> None:
+    """Önce geçici dosyaya yazar; yazma yarıda kalırsa eski dosya olduğu gibi kalır."""
     yol.parent.mkdir(parents=True, exist_ok=True)
     gecici = yol.with_name(yol.name + ".tmp")
-    gecici.write_text("".join(satirlar), encoding="utf-8", newline="\n")
+    gecici.write_text(icerik, encoding="utf-8", newline="\n")
     os.replace(gecici, yol)
 
 
@@ -248,3 +254,178 @@ def bolmeleri_dogrula(klipler: Iterable[Klip]) -> None:
                 hepsi[kimlik].bolme == klip.bolme,
                 f"{klip.id} ({klip.bolme}) kaynağı {kimlik} ile farklı bölmede",
             )
+
+
+# --- koşu kaydı (kosu.json) ---
+
+KOSU_BOLMELERI = (*BOLMELER, "hiz")
+HIZ_ISINMA = 5
+EN_SEYREK_ORNEKLEME_MS = 200
+
+
+def _mantiksal(deger, ad: str) -> None:
+    _sart(type(deger) is bool, f"{ad}: doğru/yanlış olmalı, gelen {deger!r}")
+
+
+def _adet(deger, ad: str) -> None:
+    _tamsayi(deger, ad)
+    _sart(deger >= 0, f"{ad}: negatif olamaz")
+
+
+def _olasilik(deger, ad: str) -> None:
+    _sayi(deger, ad)
+    _sart(0 <= deger <= 1, f"{ad}: 0-1 arasında olmalı, gelen {deger}")
+
+
+def _utc(deger, ad: str) -> None:
+    _metin(deger, ad)
+    try:
+        fark = datetime.fromisoformat(deger).utcoffset()
+    except ValueError as hata:
+        raise SozlesmeHatasi(f"{ad}: ISO 8601 olmalı, gelen {deger!r}") from hata
+    _sart(fark == timedelta(0), f"{ad}: UTC olmalı, gelen {deger!r}")
+
+
+def _secenek(*secenekler):
+    def dogrula(deger, ad):
+        _sart(
+            type(deger) is type(secenekler[0]) and deger in secenekler,
+            f"{ad}: {secenekler} içinden olmalı, gelen {deger!r}",
+        )
+
+    return dogrula
+
+
+def _bos_olabilir(dogrulayici):
+    def dogrula(deger, ad):
+        if deger is not None:
+            _nesne(deger, dogrulayici, ad)
+
+    return dogrula
+
+
+def _nesne(deger, sema, ad: str) -> None:
+    """`sema` sözlükse anahtarları tam olarak o olan nesne, değilse doğrulayıcı işlevdir."""
+    if not isinstance(sema, dict):
+        sema(deger, ad)
+        return
+    _sart(isinstance(deger, dict), f"{ad}: nesne olmalı")
+    eksik, fazla = sema.keys() - deger.keys(), deger.keys() - sema.keys()
+    _sart(not eksik, f"{ad}: eksik anahtar {sorted(eksik)}")
+    _sart(not fazla, f"{ad}: fazla anahtar {sorted(fazla)}")
+    for anahtar, alt in sema.items():
+        _nesne(deger[anahtar], alt, f"{ad}.{anahtar}")
+
+
+def _tamsayi_listesi(deger, ad: str) -> None:
+    _sart(isinstance(deger, list), f"{ad}: liste olmalı")
+    for oge in deger:
+        _tamsayi(oge, ad)
+
+
+def _manifestler(deger, ad: str) -> None:
+    _sart(isinstance(deger, list) and len(deger) > 0, f"{ad}: boş olmayan liste olmalı")
+    sema = {"kume": _secenek(*KUMELER), "yol": _metin, "sha256": _metin, "klip_sayisi": _adet}
+    for i, oge in enumerate(deger):
+        _nesne(oge, sema, f"{ad}[{i}]")
+
+
+def _paketler(deger, ad: str) -> None:
+    _sart(isinstance(deger, dict), f"{ad}: nesne olmalı")
+    eksik = {"faster-whisper", "ctranslate2", "onnxruntime", "numpy"} - deger.keys()
+    _sart(not eksik, f"{ad}: eksik paket {sorted(eksik)}")
+    for paket, surum in deger.items():
+        _metin(surum, f"{ad}.{paket}")
+
+
+def _git_commit(deger, ad: str) -> None:
+    _metin(deger, ad)
+    _sart(re.fullmatch("[0-9a-f]{40}", deger) is not None, f"{ad}: 40 haneli commit olmalı")
+
+
+_ESIK = _bos_olabilir(_sayi)
+KOSU_SEMASI = {
+    "sozlesme_surumu": _secenek(1),
+    "sistem": _metin,
+    "bolme": _secenek(*KOSU_BOLMELERI),
+    "durum": _secenek("suruyor", "bitti"),
+    "baslangic": _utc,
+    "bitis": _bos_olabilir(_utc),
+    "oturum_sayisi": _adet,
+    "model": {
+        "ad": _metin,
+        "commit": _metin,
+        "yerel_yol": _bos_olabilir(_metin),
+        "hesap_turu": _metin,
+    },
+    "cozumleme": {
+        "language": _metin,
+        "task": _metin,
+        "beam_size": _tamsayi,
+        "temperature": _sayi,
+        "condition_on_previous_text": _mantiksal,
+        "compression_ratio_threshold": _ESIK,
+        "no_speech_threshold": _ESIK,
+        "log_prob_threshold": _ESIK,
+        "hallucination_silence_threshold": _ESIK,
+        "suppress_blank": _mantiksal,
+        "suppress_tokens": _tamsayi_listesi,
+        "without_timestamps": _mantiksal,
+        "word_timestamps": _mantiksal,
+    },
+    "vad": _bos_olabilir(
+        {
+            "ad": _secenek("silero", "ten"),
+            "surum": _metin,
+            "esik": _olasilik,
+            "bitis_esigi": _olasilik,
+            "en_az_konusma_ms": _adet,
+            "en_az_sessizlik_ms": _adet,
+            "kenar_payi_ms": _adet,
+        }
+    ),
+    "manifestler": _manifestler,
+    "sayim": {"beklenen": _adet, "yazilan": _adet, "hatali": _adet, "isinma": _adet},
+    "bellek": {"once_mib": _adet, "tepe_mib": _adet, "ornekleme_ms": _adet},
+    "gpu": {"ad": _metin, "surucu": _metin, "toplam_mib": _adet, "once_yuk": _sayi},
+    "ortam": {"isletim_sistemi": _metin, "python": _metin, "paketler": _paketler},
+    "git": {"commit": _git_commit, "temiz": _mantiksal},
+}
+
+
+def kosu_dogrula(kayit: dict) -> None:
+    _nesne(kayit, KOSU_SEMASI, "kosu")
+    sayim, bellek = kayit["sayim"], kayit["bellek"]
+    if kayit["durum"] == "bitti":
+        _sart(kayit["bitis"] is not None, "kosu: bitti ise bitis dolu olmalı")
+        _sart(sayim["yazilan"] == sayim["beklenen"], "kosu: bitti ise yazilan = beklenen olmalı")
+    _sart(bellek["tepe_mib"] >= bellek["once_mib"], "kosu: tepe_mib, once_mib'den küçük olamaz")
+    _sart(
+        bellek["ornekleme_ms"] <= EN_SEYREK_ORNEKLEME_MS,
+        f"kosu: ornekleme_ms en çok {EN_SEYREK_ORNEKLEME_MS} olabilir",
+    )
+    if kayit["bolme"] == "hiz":
+        _sart(kayit["oturum_sayisi"] == 1, "kosu: hiz koşusunda oturum_sayisi 1 olmalı")
+        _sart(sayim["isinma"] == HIZ_ISINMA, f"kosu: hiz koşusunda isinma {HIZ_ISINMA} olmalı")
+        _sart(
+            [m["kume"] for m in kayit["manifestler"]] == ["konusma"],
+            "kosu: hiz koşusunda yalnız konusma listesi olur",
+        )
+    else:
+        _sart(sayim["isinma"] == 0, "kosu: isinma yalnız hiz koşusunda sıfırdan farklıdır")
+    if kayit["bolme"] == "test":
+        _sart(kayit["git"]["temiz"], "kosu: test koşusunda git.temiz doğru olmalı")
+
+
+def kosu_oku(yol: str | os.PathLike) -> dict:
+    try:
+        kayit = json.loads(Path(yol).read_text(encoding="utf-8"))
+        kosu_dogrula(kayit)
+    except (UnicodeDecodeError, json.JSONDecodeError, SozlesmeHatasi) as hata:
+        raise SozlesmeHatasi(f"{yol}: {hata}") from hata
+    return kayit
+
+
+def kosu_yaz(yol: str | os.PathLike, kayit: dict) -> None:
+    kosu_dogrula(kayit)
+    _dosya_yaz(Path(yol), json.dumps(kayit, ensure_ascii=False, allow_nan=False, indent=2) + "\n")

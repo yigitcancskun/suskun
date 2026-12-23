@@ -265,3 +265,12 @@ def test_gecersiz_bolut_reddedilir(degisen):
     bolut = cikti_sozlugu()["bolutler"][0] | degisen
     with pytest.raises(SozlesmeHatasi, match="bolut"):
         Cikti.sozlukten(cikti_sozlugu(bolutler=[bolut]))
+
+
+def test_cok_baytli_harfin_ortasinda_kesilen_dosya(tmp_path):
+    yol = tmp_path / "a.jsonl"
+    ikinci = json.dumps(klip_sozlugu(id="konusma/2"), ensure_ascii=False).encode()
+    kesik = ikinci[: ikinci.index("â".encode()) + 1]
+    yol.write_bytes(json.dumps(klip_sozlugu()).encode() + b"\n" + kesik)
+    with pytest.raises(SozlesmeHatasi, match=r"a\.jsonl:2"):
+        klipleri_oku(yol)

@@ -214,13 +214,13 @@ def _benzersiz(kayitlar: list) -> None:
 
 def _oku(sinif, yol: str | os.PathLike) -> list:
     kayitlar = []
-    with open(yol, encoding="utf-8") as dosya:
+    with open(yol, "rb") as dosya:
         for no, satir in enumerate(dosya, 1):
             if not satir.strip():
                 continue
             try:
-                kayitlar.append(sinif.sozlukten(json.loads(satir)))
-            except (json.JSONDecodeError, SozlesmeHatasi) as hata:
+                kayitlar.append(sinif.sozlukten(json.loads(satir.decode("utf-8"))))
+            except (UnicodeDecodeError, json.JSONDecodeError, SozlesmeHatasi) as hata:
                 raise SozlesmeHatasi(f"{yol}:{no}: {hata}") from hata
     _benzersiz(kayitlar)
     return kayitlar

@@ -164,3 +164,32 @@ def test_devamda_bilgi_alanlari_degisebilir():
         "vad",
         "manifestler",
     }
+
+
+@pytest.mark.parametrize(
+    "degisen, hata",
+    [
+        ({"sistem": 1}, "metin olmalı"),
+        ({"cozumleme__temperature": "0"}, "sonlu sayı"),
+        ({"cozumleme__beam_size": 5.0}, "tam sayı"),
+        ({"sayim__beklenen": -1}, "negatif olamaz"),
+        ({"cozumleme__suppress_blank": 1}, "doğru/yanlış"),
+        ({"vad__bitis_esigi": -0.1}, "0-1 arasında"),
+        ({"baslangic": "dün"}, "ISO 8601 olmalı"),
+        ({"vad__ad": "webrtc"}, "içinden olmalı"),
+        ({"model": []}, "nesne olmalı"),
+        ({"manifestler": {}}, "boş olmayan liste"),
+        ({"manifestler": []}, "boş olmayan liste"),
+        ({"cozumleme__no_speech_threshold": "yok"}, "sonlu sayı"),
+        ({"cozumleme__suppress_tokens": [1.5]}, "tam sayı"),
+        ({"cozumleme__suppress_tokens": -1}, "liste olmalı"),
+        ({"ortam__paketler": []}, "nesne olmalı"),
+        ({"ortam__paketler__numpy": 2}, "metin olmalı"),
+        ({"git__commit": "G" * 40}, "40 haneli"),
+        ({"vad": {"ad": "silero"}}, "eksik anahtar"),
+        ({"manifestler": [{"kume": "konusma", "yol": "x", "sha256": "a"}]}, "eksik anahtar"),
+    ],
+)
+def test_yanlis_tur_veya_eksik_alt_anahtar_reddedilir(degisen, hata):
+    with pytest.raises(SozlesmeHatasi, match=hata):
+        kosu_dogrula(kayit(**degisen))

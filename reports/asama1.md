@@ -427,7 +427,9 @@ Temele göre farkların %95 aralığı (eşleştirilmiş, cümleye göre kümeli
 
 - Söylenen kalıplar gerçek insan sesi değildir ve kimse tarafından dinlenmemiştir.
 - Fısıltı ölçülmemiştir.
+- Bütün kayıtlar en fazla 30 saniyedir; daha uzun kayıt ölçülmedi. Sonuçlar kısa kayıtlar için geçerlidir; uzun video altyazısı hakkında bir şey söylemez.
 - Mubit'in eğitim verisi FLEURS ile örtüşebilir; FLEURS'teki WER'i iyimser olabilir.
 - Mubit'in sonucu faster-whisper içindir; kısa sesi 30 saniyeye sıfırla dolduran transformers gibi araçlarda bazı konuşmasız kliplerde metin üretebilir.
+- Mubit'in hangi konuşmasız seslerle eğitildiği kartında yazmıyor. FSD50K kullanıldıysa `gercek_ses`teki uydurma oranı da iyimserdir. Kartındaki dil listesinde Türkçe yok.
 - `yerlesik`, `ham` ile aynı çıktı; çünkü Large V3 Turbo konuşma olmadığını bildiren olasılığı (`no_speech_prob`) her seste sıfıra yakın veriyor ve 0,6 eşiği hiç aşılmıyor. Bu sonuç başka Whisper modellerine genellenemez.
-- `ten_ayarli`: 0,7 eşiği `dev`'de uydurmayı %30'a indiriyordu, ama kısık konuşmayı güvenlik sınırından fazla sildiği için seçilmedi.
+- `ten_ayarli`: 0,7 eşiği (en az konuşma 250 ms) `dev`'de uydurmayı %30'a indiriyordu, ama kısık konuşmayı güvenlik sınırından fazla sildiği için seçilmedi.

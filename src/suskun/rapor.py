@@ -448,8 +448,8 @@ def sinir_notlari(depo: Depo, secim: dict, metinler: dict) -> list[str]:
         aday = depo.dev_olcumu("ten_e70_k250")
         if "kisik_silinme" in karar_modulu.asilan_sinirlar(aday, temel, sinirlar(depo)):
             notlar.append(
-                f"`ten_ayarli`: 0,7 eşiği `dev`'de uydurmayı %{float(aday.k()) * 100:.0f}'a "
-                "indiriyordu, ama kısık konuşmayı güvenlik sınırından fazla sildiği için "
+                f"`ten_ayarli`: 0,7 eşiği (en az konuşma 250 ms) `dev`'de uydurmayı "
+                f"%{float(aday.k()) * 100:.0f}'a indiriyordu, ama kısık konuşmayı güvenlik sınırından fazla sildiği için "
                 "seçilmedi."
             )
     return notlar
@@ -649,10 +649,19 @@ def rapor_metni(depo, secim, karar, metinler, olcumler, asilan, maliyetler, olcu
         "",
         "- Söylenen kalıplar gerçek insan sesi değildir ve kimse tarafından dinlenmemiştir.",
         "- Fısıltı ölçülmemiştir.",
+        (
+            "- Bütün kayıtlar en fazla 30 saniyedir; daha uzun kayıt ölçülmedi. Sonuçlar kısa "
+            "kayıtlar için geçerlidir; uzun video altyazısı hakkında bir şey söylemez."
+        ),
         "- Mubit'in eğitim verisi FLEURS ile örtüşebilir; FLEURS'teki WER'i iyimser olabilir.",
         (
             "- Mubit'in sonucu faster-whisper içindir; kısa sesi 30 saniyeye sıfırla dolduran "
             "transformers gibi araçlarda bazı konuşmasız kliplerde metin üretebilir."
+        ),
+        (
+            "- Mubit'in hangi konuşmasız seslerle eğitildiği kartında yazmıyor. FSD50K "
+            "kullanıldıysa `gercek_ses`teki uydurma oranı da iyimserdir. Kartındaki dil "
+            "listesinde Türkçe yok."
         ),
     ]
     s += [f"- {n}" for n in sinir_notlari(depo, secim, metinler)]

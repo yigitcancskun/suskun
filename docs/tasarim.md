@@ -1,4 +1,4 @@
-# Suskun: tasarım belgesi (sürüm 6, 23 Aralık 2026)
+# Suskun: tasarım belgesi (sürüm 7, 23 Aralık 2026)
 
 Bu belge neyin, neden ve nasıl ölçüleceğini anlatır; kod içermez. Kararlar ve sınırlar, ölçüm koşulmadan önce burada sabitlenir.
 
@@ -190,7 +190,7 @@ Python 3.12 ve `uv`. Bağımlılıkların tamamını A kurar, B `pyproject.toml`
 | `kume`, `bolme` | metin | Bölüm 4'teki adlar; `dev` veya `test` |
 | `sure_s` | sayı | Saniye |
 | `referans` | metin | Kümeye göre dolu veya boş, aşağıdaki tabloya bakın |
-| `kaynak`, `kaynak_id`, `lisans` | metin | FLEURS'te `kaynak_id` cümle kimliğidir |
+| `kaynak`, `kaynak_id`, `lisans` | metin | `kaynak_id` biçimi kümeye göre aşağıda |
 | `ek` | nesne | `tur`, `dbfs`, `snr_db`, `tohum`, `konusmaci`, `ebeveyn` (kaynak klip kimlikleri), `konusma_bitis_s`, `motor`, `cumle_no`; zorunlular aşağıda, diğerleri yoksa yazılmaz |
 
 Kümeye göre zorunluluklar. Eksik olan kayıt reddedilir; aksi halde `dev` ile `test` arasındaki sızıntı denetimi veya ölçümün bir kısmı sessizce atlanır.
@@ -204,7 +204,18 @@ Kümeye göre zorunluluklar. Eksik olan kayıt reddedilir; aksi halde `dev` ile 
 | `gercek_ses` | boş | `tur`: `muzik` veya `gurultu` | Rapordaki müzik ve gürültü ayrımı |
 | `sentetik_gurultu`, `sessizlik` | boş | – | |
 
-`gercek_ses` ve `konusma` kliplerinde `kaynak_id` boş olamaz. Her `ebeveyn` kimliği ilgili klip listesinde bulunmalı ve klibin kendisiyle aynı bölmede olmalıdır.
+`kaynak_id` hiçbir kümede boş olamaz ve aynı küme içinde iki bölmede birden geçemez:
+
+| Küme | `kaynak_id` |
+|---|---|
+| `gercek_ses` | FSD50K kimliği |
+| `konusma` | FLEURS cümle kimliği |
+| `kuyruk`, `kisik` | `konusma` ebeveyninin `kaynak_id` değeri |
+| `kalip` | `<konusmaci>/<cumle_no>`; aynı cümle iki bölmede de okunduğu için ses adı şarttır |
+| `sentetik_gurultu` | `<tur>/<dbfs>/<sure_s>/<tohum>` |
+| `sessizlik` | `sifir/<sure_s>` |
+
+Her `ebeveyn` kimliği ilgili klip listesinde bulunmalı ve klibin kendisiyle aynı bölmede olmalıdır.
 
 **Sistem çıktısı** (`runs/asama1/<bolme>/<sistem>/cikti.jsonl`):
 
@@ -253,10 +264,14 @@ Kümeye göre zorunluluklar. Eksik olan kayıt reddedilir; aksi halde `dev` ile 
 Tablodaki noktalı adlar iç içe nesnedir: `bellek.tepe_mib`, `{"bellek": {"tepe_mib": …}}` demektir.
 
 Tutarlılık kuralları (`sozlesme.py` denetler):
+- `sistem` klasör adıyla, `bolme` üst klasörün adıyla aynıdır; `cikti.jsonl` satırlarındaki `sistem` de aynıdır. Yoksa bir sistemin sonucu başka bir ad altında karara girebilir.
+- `manifestler` içinde bir küme en çok bir kez geçer. Yoksa aynı klipler iki kez sayılabilir.
 - `bitti` ise `bitis` doludur ve `yazilan` = `beklenen`. `tepe_mib` ≥ `once_mib`.
 - `hiz` koşusunda `oturum_sayisi` 1, `isinma` 5'tir ve yalnız `konusma` listesi vardır.
 - `test` koşusunda `git.temiz` doğru olmalıdır.
 - Yarıda kalan koşu ancak `sistem`, `bolme`, `model`, `cozumleme`, `vad` ve `manifestler` aynıysa sürer.
+- `rapor` hatalı, eksik ve yinelenen klipleri `cikti.jsonl` ile klip listelerini karşılaştırarak bulur; `sayim` yalnızca bilgi içindir.
+- Saatlerin sırası, örnekleme aralığı, yük ve (`hiz` dışında) oturum sayısı gibi bilgi alanlarının değer aralığı denetlenmez, çünkü karara girmezler.
 - Bellek farkı dosyaya yazılmaz, `rapor` hesaplar. `dev` ve `test` koşularındaki bellek değerleri raporda kullanılmaz, çünkü kart o sırada boş olmayabilir.
 
 **Koşu klasörü adları:**
@@ -343,7 +358,7 @@ B, A2 ve A3'ü beklemez; `tests/ornek/` altında kendi yazdığı küçük klip 
 - Kuyrukta uydurma: 1 fazla kelime sayılmaz, 2 kelime sayılır, kuyruksuz eşinde de varsa sayılmaz.
 - "Bugün abone olmayı unutmayın dedi" cümlesinde filtre yalnızca kalıbı siler; "abonelik" kelimesine dokunmaz. "Müzik dinliyorum" değişmeden kalır, tek başına "Müzik" silinir.
 - K tam %10, azalma tam %70 ve üst sınır tam %5 iken karar doğru tarafa düşer.
-- Hatalı klip, bitmemiş koşu veya farklı klip listesi varsa karar üretilmez. `ten_ayarli` klasörü ya da `hiz` koşuları yoksa karar üretilir.
+- Hatalı, eksik veya yinelenen klip, bitmemiş koşu veya farklı klip listesi varsa karar üretilmez. `ten_ayarli` klasörü ya da `hiz` koşuları yoksa karar üretilir.
 - Bellek 1.330 → 3.930 MiB ise raporda 2.600 MiB görünür; ısınma klipleri hız hesabına girmez.
 - `kisik` klipte ölçülen sinyal-gürültü oranı 5 ± 0,5 dB'dir.
 

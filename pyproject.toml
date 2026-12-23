@@ -34,3 +34,5 @@ line-length = 100
 [tool.uv]
 # nvidia-* paketlerinin en yeni sürümlerinde Windows tekerleği olmayabiliyor.
 required-environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+# faster-whisper 1.2.1 dosya yolundan okurken av 19'da kaldırılan `metadata_errors` argümanını geçiyor.
+constraint-dependencies = ["av<19"]

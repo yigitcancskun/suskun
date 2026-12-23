@@ -427,7 +427,7 @@ Temele göre farkların %95 aralığı (eşleştirilmiş, cümleye göre kümeli
 
 - Söylenen kalıplar gerçek insan sesi değildir ve kimse tarafından dinlenmemiştir.
 - Fısıltı ölçülmemiştir.
-- Konuşmasız sesler tepe düzeyi eşitlenmiş olarak ölçüldü; eşitlenmemiş gerçek kayıtlarda oran farklı olabilir.
+- `gercek_ses` klipleri tepe düzeyi eşitlenmiş olarak ölçüldü (en yüksek örnek 0,707, yani −3 dBFS). Eşitlenmemiş gerçek kayıtlarda oran farklı, `silero_ayarli` için büyük olasılıkla daha düşük olabilir.
 - Bütün kayıtlar en fazla 30 saniyedir; daha uzun kayıt ölçülmedi. Sonuçlar kısa kayıtlar için geçerlidir; uzun video altyazısı hakkında bir şey söylemez.
 - Mubit'in eğitim verisi FLEURS ile örtüşebilir; FLEURS'teki WER'i iyimser olabilir.
 - Mubit'in sonucu faster-whisper içindir; kısa sesi 30 saniyeye sıfırla dolduran transformers gibi araçlarda bazı konuşmasız kliplerde metin üretebilir.

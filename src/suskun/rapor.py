@@ -650,8 +650,9 @@ def rapor_metni(depo, secim, karar, metinler, olcumler, asilan, maliyetler, olcu
         "- Söylenen kalıplar gerçek insan sesi değildir ve kimse tarafından dinlenmemiştir.",
         "- Fısıltı ölçülmemiştir.",
         (
-            "- Konuşmasız sesler tepe düzeyi eşitlenmiş olarak ölçüldü; eşitlenmemiş gerçek "
-            "kayıtlarda oran farklı olabilir."
+            "- `gercek_ses` klipleri tepe düzeyi eşitlenmiş olarak ölçüldü (en yüksek örnek "
+            "0,707, yani −3 dBFS). Eşitlenmemiş gerçek kayıtlarda oran farklı, `silero_ayarli` "
+            "için büyük olasılıkla daha düşük olabilir."
         ),
         (
             "- Bütün kayıtlar en fazla 30 saniyedir; daha uzun kayıt ölçülmedi. Sonuçlar kısa "

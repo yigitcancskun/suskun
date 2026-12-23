@@ -82,6 +82,36 @@ GERCEK_SES_TURLERI = ("muzik", "gurultu")
 EBEVEYN_KUMELERI = {"kuyruk": ("konusma", "gercek_ses"), "kisik": ("konusma",)}
 
 
+def _kaynak_id_bicimi(klip) -> None:
+    """Tasarım bölüm 6'daki biçimlerden klibin kendisinden denetlenebilenler.
+
+    `kuyruk` ve `kisik` değeri ebeveyne bağlıdır; `bolmeleri_dogrula` denetler.
+    """
+    parcalar = klip.kaynak_id.split("/")
+    if klip.kume == "kalip":
+        beklenen = f"{klip.ek['konusmaci']}/{klip.ek['cumle_no']}"
+        _sart(klip.kaynak_id == beklenen, f"kaynak_id: kalip için {beklenen!r} olmalı")
+    elif klip.kume == "sessizlik":
+        uygun = len(parcalar) == 2 and parcalar[0] == "sifir" and _sayi_mi(parcalar[1])
+        _sart(uygun, "kaynak_id: sessizlik için 'sifir/<sure_s>' olmalı")
+    elif klip.kume == "sentetik_gurultu":
+        uygun = (
+            len(parcalar) == 4
+            and parcalar[0] != ""
+            and _sayi_mi(parcalar[1])
+            and _sayi_mi(parcalar[2])
+            and parcalar[3].isdigit()
+        )
+        _sart(uygun, "kaynak_id: sentetik_gurultu için '<tur>/<dbfs>/<sure_s>/<tohum>' olmalı")
+
+
+def _sayi_mi(metin: str) -> bool:
+    try:
+        return math.isfinite(float(metin))
+    except ValueError:
+        return False
+
+
 def _alanlar_tam(sinif, veri) -> None:
     _sart(isinstance(veri, dict), f"{sinif.__name__}: nesne olmalı")
     beklenen = {alan.name for alan in fields(sinif)}
@@ -144,6 +174,7 @@ class Klip:
             kumeler = sorted(k.split("/", 1)[0] for k in self.ek["ebeveyn"])
             beklenen = sorted(EBEVEYN_KUMELERI[self.kume])
             _sart(kumeler == beklenen, f"ek.ebeveyn: {self.kume} için {beklenen} olmalı")
+        _kaynak_id_bicimi(self)
 
     @classmethod
     def sozlukten(cls, veri: dict) -> "Klip":
@@ -286,20 +317,16 @@ def kosu_klasoru_oku(klasor: str | os.PathLike) -> tuple[dict, list[Cikti]]:
 def bolmeleri_dogrula(klipler: Iterable[Klip]) -> None:
     """Bütün klip listeleri birlikte verilir; `dev` ile `test` arasında sızıntı arar.
 
-    - Aynı FSD50K kimliği, `konusma`da aynı cümle kimliği ve `kalip`ta aynı ses iki bölmede
-      birden olamaz.
+    - Aynı kümede aynı `kaynak_id` ve `kalip`ta aynı ses iki bölmede birden olamaz.
     - Türetilen klip (`ek.ebeveyn`) kaynaklarıyla aynı bölmededir.
+    - `kuyruk` ve `kisik` kliplerinin `kaynak_id` değeri `konusma` ebeveynininkidir.
     """
     klipler = list(klipler)
     _benzersiz(klipler)
     hepsi = {k.id: k for k in klipler}
     gorulen: dict[tuple[str, str], str] = {}
     for klip in klipler:
-        anahtarlar = []
-        if klip.kaynak == KAYNAK_FSD50K:
-            anahtarlar.append(("FSD50K kimliği", klip.kaynak_id))
-        if klip.kume == "konusma":
-            anahtarlar.append(("FLEURS cümle kimliği", klip.kaynak_id))
+        anahtarlar = [(f"{klip.kume} kaynak_id", klip.kaynak_id)]
         if klip.kume == "kalip":
             anahtarlar.append(("kalip sesi", klip.ek["konusmaci"]))
         for anahtar in anahtarlar:
@@ -311,6 +338,12 @@ def bolmeleri_dogrula(klipler: Iterable[Klip]) -> None:
                 hepsi[kimlik].bolme == klip.bolme,
                 f"{klip.id} ({klip.bolme}) kaynağı {kimlik} ile farklı bölmede",
             )
+            ebeveyn = hepsi[kimlik]
+            if ebeveyn.kume == "konusma" and klip.kume in EBEVEYN_KUMELERI:
+                _sart(
+                    klip.kaynak_id == ebeveyn.kaynak_id,
+                    f"{klip.id}: kaynak_id, {kimlik} ile aynı olmalı ({ebeveyn.kaynak_id!r})",
+                )
 
 
 # --- koşu kaydı (kosu.json) ---

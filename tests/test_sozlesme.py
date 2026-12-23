@@ -31,6 +31,10 @@ def klip_sozlugu(**degisen):
     } | degisen
 
 
+# Kümeye göre geçerli kaynak_id (kalip: <konusmaci>/<cumle_no>).
+KALIP_EK = {"konusmaci": "ses1", "cumle_no": 1}
+
+
 def fsd_klip(ad, bolme, fsd_kimligi="42"):
     return Klip.sozlukten(
         klip_sozlugu(
@@ -72,6 +76,7 @@ def test_klip_yazilip_ayni_okunur(tmp_path):
             klip_sozlugu(
                 id="kalip/1",
                 kume="kalip",
+                kaynak_id="ses1/18",
                 ek={"konusmaci": "ses1", "motor": "omnivoice", "cumle_no": 18},
             )
         ),
@@ -193,13 +198,15 @@ def test_okuma_hatasi_satiri_soyler(tmp_path):
 
 def test_ayni_fsd50k_kimligi_iki_bolmede_olamaz():
     bolmeleri_dogrula([fsd_klip("a", "dev"), fsd_klip("b", "dev")])
-    with pytest.raises(SozlesmeHatasi, match="FSD50K"):
+    with pytest.raises(SozlesmeHatasi, match="gercek_ses kaynak_id"):
         bolmeleri_dogrula([fsd_klip("a", "dev"), fsd_klip("b", "test")])
 
 
-def turetilen(kume, bolme, ebeveyn):
+def turetilen(kume, bolme, ebeveyn, kaynak_id="17"):
     return Klip.sozlukten(
-        klip_sozlugu(id=f"{kume}/1", kume=kume, bolme=bolme, ek={"ebeveyn": ebeveyn})
+        klip_sozlugu(
+            id=f"{kume}/1", kume=kume, bolme=bolme, kaynak_id=kaynak_id, ek={"ebeveyn": ebeveyn}
+        )
     )
 
 
@@ -244,7 +251,11 @@ def test_kalip_sesi_iki_bolmede_olamaz():
     def kalip(ad, bolme):
         return Klip.sozlukten(
             klip_sozlugu(
-                id=f"kalip/{ad}", kume="kalip", bolme=bolme, ek={"konusmaci": "ses1", "cumle_no": 1}
+                id=f"kalip/{ad}",
+                kume="kalip",
+                bolme=bolme,
+                kaynak_id=f"ses1/{ord(ad)}",
+                ek={"konusmaci": "ses1", "cumle_no": ord(ad)},
             )
         )
 
@@ -255,7 +266,7 @@ def test_kalip_sesi_iki_bolmede_olamaz():
 def test_ayni_fleurs_cumlesi_iki_bolmede_olamaz():
     a = Klip.sozlukten(klip_sozlugu())
     b = Klip.sozlukten(klip_sozlugu(id="konusma/2", bolme="test"))
-    with pytest.raises(SozlesmeHatasi, match="cümle kimliği"):
+    with pytest.raises(SozlesmeHatasi, match="konusma kaynak_id"):
         bolmeleri_dogrula([a, b])
 
 
@@ -305,3 +316,58 @@ def test_gercek_ses_kaynagi_tam_olarak_fsd50k():
     Klip.sozlukten(gecerli)
     with pytest.raises(SozlesmeHatasi, match="kaynak:"):
         Klip.sozlukten(gecerli | {"kaynak": "FSD50K"})
+
+
+@pytest.mark.parametrize(
+    "kume, kaynak_id, ek",
+    [
+        ("kalip", "ses1/2", KALIP_EK),
+        ("kalip", "17", KALIP_EK),
+        ("sessizlik", "sifir", {}),
+        ("sessizlik", "sifir/bes", {}),
+        ("sentetik_gurultu", "beyaz/-60/5", {}),
+        ("sentetik_gurultu", "beyaz/-60/5/bir", {}),
+    ],
+)
+def test_yanlis_bicimli_kaynak_id_reddedilir(kume, kaynak_id, ek):
+    referans = "" if kume != "kalip" else "Abone olun."
+    with pytest.raises(SozlesmeHatasi, match="kaynak_id:"):
+        Klip.sozlukten(
+            klip_sozlugu(id=f"{kume}/1", kume=kume, referans=referans, kaynak_id=kaynak_id, ek=ek)
+        )
+
+
+@pytest.mark.parametrize(
+    "kume, kaynak_id, ek",
+    [
+        ("kalip", "ses1/1", KALIP_EK),
+        ("sessizlik", "sifir/5", {}),
+        ("sentetik_gurultu", "ugultu/-60/5/0", {}),
+    ],
+)
+def test_dogru_bicimli_kaynak_id_kabul_edilir(kume, kaynak_id, ek):
+    referans = "" if kume != "kalip" else "Abone olun."
+    Klip.sozlukten(
+        klip_sozlugu(id=f"{kume}/1", kume=kume, referans=referans, kaynak_id=kaynak_id, ek=ek)
+    )
+
+
+def test_turetilen_klibin_kaynak_id_degeri_ebeveyninki_olmali():
+    cumle = Klip.sozlukten(klip_sozlugu())
+    with pytest.raises(SozlesmeHatasi, match="ile aynı olmalı"):
+        bolmeleri_dogrula([cumle, turetilen("kisik", "dev", [cumle.id], kaynak_id="18")])
+
+
+@pytest.mark.parametrize("kume", ["sessizlik", "sentetik_gurultu"])
+def test_ayni_kumede_kaynak_id_iki_bolmede_olamaz(kume):
+    kaynak_id = {"sessizlik": "sifir/5", "sentetik_gurultu": "beyaz/-60/5/0"}[kume]
+    klipler = [
+        Klip.sozlukten(
+            klip_sozlugu(
+                id=f"{kume}/{b}", kume=kume, bolme=b, referans="", kaynak_id=kaynak_id, ek={}
+            )
+        )
+        for b in ("dev", "test")
+    ]
+    with pytest.raises(SozlesmeHatasi, match=f"{kume} kaynak_id"):
+        bolmeleri_dogrula(klipler)

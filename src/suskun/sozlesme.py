@@ -61,6 +61,7 @@ def _kimlik_listesi(deger, ad: str) -> None:
 # `ek` içinde izin verilen adlar ve türleri. Olmayan ad yazılmaz.
 EK_ALANLARI = {
     "tur": _metin,
+    "yukleyici": _metin,  # isteğe bağlı: kaynağı yükleyen (ek ölçümde aralık buna göre kümelenir)
     "dbfs": _sayi,
     "snr_db": _sayi,
     "tohum": _tamsayi,

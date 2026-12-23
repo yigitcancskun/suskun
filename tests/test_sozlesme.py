@@ -371,3 +371,14 @@ def test_ayni_kumede_kaynak_id_iki_bolmede_olamaz(kume):
     ]
     with pytest.raises(SozlesmeHatasi, match=f"{kume} kaynak_id"):
         bolmeleri_dogrula(klipler)
+
+
+def test_yukleyici_istege_bagli_ek_alanidir():
+    assert Klip.sozlukten(klip_sozlugu(ek={"yukleyici": "ali"})).ek["yukleyici"] == "ali"
+    assert "yukleyici" not in Klip.sozlukten(klip_sozlugu()).ek
+
+
+@pytest.mark.parametrize("deger", ["", None, 7, ["ali"]])
+def test_bos_veya_yanlis_turde_yukleyici_reddedilir(deger):
+    with pytest.raises(SozlesmeHatasi, match="ek.yukleyici"):
+        Klip.sozlukten(klip_sozlugu(ek={"yukleyici": deger}))

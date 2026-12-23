@@ -139,6 +139,16 @@ def test_bolutte_eksik_alan_reddedilir():
         {"kume": "sessizlik", "id": "sessizlik/1"},  # referans dolu
         {"kume": "gercek_ses", "id": "gercek_ses/1", "referans": "", "kaynak": "FSD50K"},
         {"kaynak_id": ""},
+        {"referans": ""},
+        {"referans": "  "},
+        {"referans": "", "kume": "kalip", "id": "kalip/1", "ek": {"konusmaci": "s", "cumle_no": 1}},
+        {"referans": "", "kume": "kisik", "id": "kisik/1", "ek": {"ebeveyn": ["konusma/1"]}},
+        {
+            "referans": "",
+            "kume": "kuyruk",
+            "id": "kuyruk/1",
+            "ek": {"ebeveyn": ["konusma/1", "gercek_ses/a"]},
+        },
     ],
 )
 def test_gecersiz_klip_reddedilir(degisen):

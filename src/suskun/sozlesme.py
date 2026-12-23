@@ -123,6 +123,8 @@ class Klip:
         _sart(0 < self.sure_s <= EN_UZUN_SURE_S, f"sure_s: (0, 30] olmalı, gelen {self.sure_s}")
         if self.kume in KONUSMASIZ_KUMELER:
             _sart(self.referans == "", f"referans: {self.kume} konuşmasızdır, boş olmalı")
+        else:
+            _sart(self.referans.strip() != "", f"referans: {self.kume} için dolu olmalı")
         if self.kume == "gercek_ses":
             # Başka yazılırsa ("FSD50K") sızıntı denetimi sessizce atlanır.
             _sart(

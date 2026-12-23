@@ -1,0 +1,12 @@
+# Karar sınırları (docs/tasarim.md bölüm 5). `test` koşulmadan önce commit'lenir ve sonuç
+# görüldükten sonra değiştirilmez. Kesirler yazıldığı gibi, yuvarlamasız karşılaştırılır.
+
+sorun_kucuk_k = "0.10"        # temel için K bunun altındaysa SORUN_KUCUK
+rakip_ust_sinir = "0.05"      # RAKIP_COZUYOR: iki uydurma oranının %95 üst sınırı
+rakip_azaltma = "0.70"        # RAKIP_YAKIN: temel K'sine göre en az bu kadar azalma
+kalip_gecerlilik = "2/3"      # temel, test kalıp kliplerinin (1-25) en az bu kadarını yakalamalı
+
+[guvenlik]                    # temele göre en fazla kötüleşme
+wer = "0.005"
+kisik_silinme = "0.02"
+kalip_kaybi = "0.05"

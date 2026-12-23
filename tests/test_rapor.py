@@ -261,3 +261,33 @@ def test_baska_ayarla_yapilmis_kosuda_karar_uretilmez(kok, bozma, mesaj):
     with pytest.raises(SystemExit, match=f"Karar üretilmedi: {mesaj}"):
         rapor.main(["karar", "--kok", str(kok)])
     assert not (kok / "reports").exists()
+
+
+@pytest.mark.parametrize(
+    ("eski", "yeni", "alan"),
+    [
+        ('temel = "ham"', 'temel = "ham_serbest"', "temel"),
+        (
+            "ham_serbest_zaman_damgasi = true",
+            "ham_serbest_zaman_damgasi = false",
+            "ham_serbest_zaman_damgasi",
+        ),
+    ],
+)
+def test_ikinci_cagri_dev_ile_uyusmayan_secimde_durur(kok, eski, yeni, alan):
+    secim(kok)
+    yol = kok / "configs" / "secim.toml"
+    metin = yol.read_text(encoding="utf-8")
+    assert eski in metin
+    yol.write_text(metin.replace(eski, yeni), encoding="utf-8")
+    once = yol.read_bytes()
+    with pytest.raises(SystemExit, match=rf"uyuşmuyor \({alan}: .*silip `rapor secim`"):
+        rapor.main(["secim", "--kok", str(kok)])
+    assert yol.read_bytes() == once
+
+
+def test_dev_verisi_degisince_ikinci_cagri_durur(kok):
+    secim(kok)
+    kosu_kur(kok, "dev", "ham_serbest_zd1", {"gercek_ses/d2": "uydurma cümle"})
+    with pytest.raises(SystemExit, match="uyuşmuyor .temel: 'ham' .beklenen 'ham_serbest'"):
+        rapor.main(["secim", "--kok", str(kok)])

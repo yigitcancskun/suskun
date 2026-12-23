@@ -73,7 +73,7 @@ class AyarFarki(KararYok):
 
 
 def alan_farklari(kayit: dict, beklenen: dict) -> list[str]:
-    """Farklı alanlar, `cozumleme.beam_size: 1 (beklenen 5)` biçiminde."""
+    """`beklenen` içindeki farklı alanlar, `cozumleme.beam_size: 1 (beklenen 5)` biçiminde."""
     farklar = []
     for alan, b in beklenen.items():
         k = kayit[alan]
@@ -218,19 +218,33 @@ def secim_yaz(depo: Depo, secim: dict) -> None:
     yol.write_text("\n".join(satirlar) + "\n", encoding="utf-8", newline="\n")
 
 
+def temel_sec(depo: Depo) -> dict:
+    """İlk çağrının seçtiği `temel` ve `ham_serbest` ayarı."""
+    # `ham_zd0` yalnız tanı içindir, seçime girmez.
+    ham = depo.dev_olcumu("ham")
+    serbest = aday_sec(depo, list(HAM_SERBEST_ADAYLARI), ham)
+    aday = depo.dev_olcumu(serbest)
+    gecer = aday.k() < ham.k() and not karar_modulu.asilan_sinirlar(aday, ham, sinirlar(depo))
+    return {
+        "temel": "ham_serbest" if gecer else "ham",
+        "ham_serbest_zaman_damgasi": serbest == HAM_SERBEST_ADAYLARI[0],
+    }
+
+
 def secim_yap(depo: Depo) -> dict:
     secim = secim_oku(depo)
     if secim is None:
-        # `ham_zd0` yalnız tanı içindir, seçime girmez.
-        ham = depo.dev_olcumu("ham")
-        serbest = aday_sec(depo, list(HAM_SERBEST_ADAYLARI), ham)
-        aday = depo.dev_olcumu(serbest)
-        gecer = aday.k() < ham.k() and not karar_modulu.asilan_sinirlar(aday, ham, sinirlar(depo))
-        secim = {
-            "temel": "ham_serbest" if gecer else "ham",
-            "ham_serbest_zaman_damgasi": serbest == HAM_SERBEST_ADAYLARI[0],
-        }
+        secim = temel_sec(depo)
     else:
+        # VAD ızgarası dosyadaki temelle koşuldu; dev verisi artık başka temel veriyorsa
+        # üzerine ayar seçilmez.
+        farklar = alan_farklari(secim, temel_sec(depo))
+        if farklar:
+            raise KararYok(
+                f"configs/secim.toml dev verisiyle uyuşmuyor ({'; '.join(farklar)}). Dosyayı "
+                "silip `rapor secim` ilk çağrısını yeniden yapın, VAD ızgarası ve Mubit "
+                "koşularını yeni temelle tamamlayın, sonra ikinci çağrıyı yapın."
+            )
         temel = depo.dev_olcumu(temel_dev_adi(secim))
         secim["mubit_zaman_damgasi"] = (
             aday_sec(depo, list(MUBIT_ADAYLARI), temel) == MUBIT_ADAYLARI[0]

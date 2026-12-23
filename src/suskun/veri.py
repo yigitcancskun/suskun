@@ -23,6 +23,8 @@ from suskun.sozlesme import (
 
 KOK = Path(__file__).resolve().parents[2]
 HIZ = 16000
+# Scicom `kind` değeri → sözleşmedeki `ek.tur`.
+TURLER = {"music": "muzik", "noise": "gurultu"}
 
 SCICOM = ("Scicom-intl/Whisper-Hallucination", "8126be4a4b83afefeef9394ff1312b635a499d82")
 SCICOM_DOSYA = "data/nonspeech/test-00000-of-00001.parquet"
@@ -82,7 +84,7 @@ def gercek_ses(parquet: Path, veri: Path) -> tuple[list[Klip], list[str]]:
                 kaynak=KAYNAK_FSD50K,
                 kaynak_id=satir["fsd50k_id"],
                 lisans=satir["license"],
-                ek={"tur": satir["kind"]},
+                ek={"tur": TURLER[satir["kind"]]},
             )
         )
     return sorted(klipler, key=lambda k: k.id), atlanan

@@ -1,0 +1,209 @@
+"""Elle yazılmış küçük örnek koşudan uçtan uca seçim ve rapor (tests/ornek/)."""
+
+import json
+import shutil
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from suskun import kosucu, rapor
+from suskun.sozlesme import Bolut, Cikti, ciktilari_yaz, klipleri_oku, kosu_yaz
+
+KOK = Path(__file__).resolve().parents[1]
+ORNEK = KOK / "tests" / "ornek"
+with open(ORNEK / "ciktilar.toml", "rb") as dosya:
+    CIKTILAR = tomllib.load(dosya)
+
+
+def kosu_kur(kok, bolme, sistem, metinler=None, **degisen):
+    """`metinler` dışındaki kliplerde çıktı referanstır."""
+    depo = rapor.Depo(kok)
+    klipler = depo.hiz_klipleri() if bolme == "hiz" else depo.bolme(bolme)
+    ciktilar = []
+    isinma = {k.id for k in klipler[: rapor.HIZ_ISINMA]} if bolme == "hiz" else set()
+    for klip in klipler:
+        metin = (metinler or {}).get(klip.id, klip.referans)
+        bolutler = [Bolut(0.0, 1.0, metin, 0.1, -0.1)] if metin else []
+        gecikme = 100_000.0 if klip.id in isinma else 100.0 * klip.sure_s
+        ciktilar.append(Cikti(klip.id, sistem, metin, bolutler, gecikme, None, None))
+    kayit = {
+        "sozlesme_surumu": 1, "sistem": sistem, "bolme": bolme, "durum": "bitti",
+        "baslangic": "2026-01-01T00:00:00+00:00", "bitis": "2026-01-01T00:01:00+00:00",
+        "oturum_sayisi": 1,
+        "model": {"ad": "m", "commit": "c", "yerel_yol": None, "hesap_turu": "float16"},
+        "cozumleme": {
+            "language": "tr", "task": "transcribe", "beam_size": 5, "temperature": 0,
+            "condition_on_previous_text": False, "compression_ratio_threshold": None,
+            "no_speech_threshold": None, "log_prob_threshold": None,
+            "hallucination_silence_threshold": None, "suppress_blank": True,
+            "suppress_tokens": [-1], "without_timestamps": False, "word_timestamps": False,
+        },
+        "vad": None,
+        "manifestler": [
+            {"kume": kume, "yol": f"manifest/{kume}.jsonl", "sha256": sha,
+             "klip_sayisi": sum(k.kume == kume for k in klipler)}
+            for kume, sha in depo.sha.items()
+            if bolme != "hiz" or kume == "konusma"
+        ],
+        "sayim": {"beklenen": len(klipler), "yazilan": len(klipler), "hatali": 0,
+                  "isinma": len(isinma)},
+        "bellek": {"once_mib": 1330, "tepe_mib": 3930, "ornekleme_ms": 50},
+        "gpu": {"ad": "g", "surucu": "s", "toplam_mib": 8151, "once_yuk": 0},
+        "ortam": {"isletim_sistemi": "w", "python": "3.12",
+                  "paketler": dict.fromkeys(
+                      ("faster-whisper", "ctranslate2", "onnxruntime", "numpy"), "1")},
+        "git": {"commit": "0" * 40, "temiz": True},
+    } | degisen  # fmt: skip
+    klasor = depo.klasor(bolme, sistem)
+    ciktilari_yaz(klasor / "cikti.jsonl", ciktilar)
+    kosu_yaz(klasor / "kosu.json", kayit)
+
+
+def dev_kur(kok):
+    ham = CIKTILAR["dev"]["ham"]
+    sessiz = {f"gercek_ses/d{i}": "" for i in (2, 3, 4)}
+    for sistem in ("ham", *rapor.HAM_SERBEST_ADAYLARI, *rapor.MUBIT_ADAYLARI):
+        kosu_kur(kok, "dev", sistem, ham)
+    kosu_kur(kok, "dev", "ham_zd0", sessiz)  # K=0 ama yalnız tanı için
+    for ad in rapor.izgara_adlari("silero"):
+        kosu_kur(kok, "dev", ad, ham | {"gercek_ses/d3": "", "gercek_ses/d4": ""} if "e50" not in ad
+                 else sessiz | {"gercek_ses/d2": "Altyazı M.K."})  # fmt: skip
+    # En düşük K, ama kısık konuşmayı siliyor: güvenli değil.
+    kosu_kur(kok, "dev", "silero_e70_k0", sessiz | {"kisik/d1": ""})
+
+
+def test_kur(kok):
+    ham = CIKTILAR["test"]["ham"]
+    iyi = ham | CIKTILAR["test"]["iyi"]
+    for sistem in ("ham", "ham_serbest", "yerlesik"):
+        kosu_kur(kok, "test", sistem, ham)
+    for sistem in ("silero", "silero_ayarli", "mubit"):
+        kosu_kur(kok, "test", sistem, iyi)
+    kosu_kur(kok, "hiz", "ham")
+
+
+@pytest.fixture
+def kok(tmp_path):
+    shutil.copytree(ORNEK / "manifest", tmp_path / "data" / "manifest")
+    shutil.copytree(KOK / "configs", tmp_path / "configs", ignore=shutil.ignore_patterns("secim*"))
+    dev_kur(tmp_path)
+    test_kur(tmp_path)
+    return tmp_path
+
+
+def secim(kok):
+    rapor.main(["secim", "--kok", str(kok)])
+    with open(kok / "configs" / "secim.toml", "rb") as dosya:
+        return tomllib.load(dosya)
+
+
+def karar(kok):
+    rapor.main(["karar", "--kok", str(kok)])
+    reports = kok / "reports"
+    return (reports / "asama1.md").read_text(encoding="utf-8"), json.loads(
+        (reports / "karar.json").read_text(encoding="utf-8")
+    )
+
+
+def test_ornek_listeler_sozlesmeye_uyuyor():
+    assert sum(len(klipleri_oku(d)) for d in (ORNEK / "manifest").glob("*.jsonl")) == 35
+
+
+def test_iki_cagrili_secim(kok):
+    ilk = secim(kok)
+    assert ilk == {"temel": "ham", "ham_serbest_zaman_damgasi": True}  # ham_zd0 seçilmedi
+    ikinci = secim(kok)
+    assert ikinci == ilk | {
+        "mubit_zaman_damgasi": True,  # eşitlikte damga açık
+        "silero_ayarli": {"esik": 0.5, "en_az_konusma_ms": 0},  # eşitlikte düşük eşik, kısa süre
+    }
+
+
+def test_kosucu_yazilan_secimi_okur(kok):
+    secim(kok)
+    ayarlar = secim(kok)
+    with open(KOK / "configs" / "sistemler.toml", "rb") as dosya:
+        sistemler = tomllib.load(dosya)
+    adlar = [*rapor.OLCULEN[:-2], "mubit", *rapor.izgara_adlari("silero")]
+    for ad in adlar:  # ten_ayarli hariç: örnekte TEN ölçülmedi
+        assert kosucu.sistem_coz(ad, sistemler, ayarlar)["sistem"] == ad
+
+
+def test_ham_serbest_dusuk_k_ile_temel_olur(kok):
+    kosu_kur(kok, "dev", "ham_serbest_zd0", {"gercek_ses/d2": "uydurma cümle"})
+    assert secim(kok) == {"temel": "ham_serbest", "ham_serbest_zaman_damgasi": False}
+
+
+def test_guvensiz_ham_serbest_temel_olmaz(kok):
+    kosu_kur(kok, "dev", "ham_serbest_zd0", {"kalip/d1": "", "gercek_ses/d2": "uydurma cümle"})
+    assert secim(kok)["temel"] == "ham"
+
+
+def test_mubit_dusuk_k_damgasiz(kok):
+    kosu_kur(kok, "dev", "mubit_zd0", {})
+    secim(kok)
+    assert secim(kok)["mubit_zaman_damgasi"] is False
+
+
+def test_uctan_uca_rapor(kok):
+    secim(kok)
+    secim(kok)
+    metin, veri = karar(kok)
+    assert metin.splitlines()[2].startswith("**DEVAM**")
+    assert "Bu sonuç yapay kalıp seslerine dayanıyor." in metin
+    assert veri["yalniz_kalip_yuzunden"] == ["kelime", "silero_kelime"]
+    assert (veri["kod_k"], veri["kod_k_tum"], veri["temel"]) == ("DEVAM", "DEVAM", "ham")
+    assert veri["olculemeyen"] == ["ten_ayarli"] and "`ten_ayarli` ölçülemedi." in metin
+    assert len(veri["sistemler"]) == 8
+    ham, kelime = veri["sistemler"]["ham"], veri["sistemler"]["kelime"]
+    assert (ham["k"], ham["k_tum"]) == (0.75, 1.0)
+    # Liste dosyası ve dev'de 3 kez üretilen "çok güzel bir gün" silinir; etiket kalır.
+    assert (kelime["k"], kelime["k_tum"]) == (0.0, 0.25)
+    assert ham["maliyet"] == {"hiz_medyan": 0.1, "hiz_p95": 0.1, "bellek_mib": 2600}
+    assert kelime["maliyet"] == ham["maliyet"]
+    assert "2600 MiB" in metin and "ölçülmedi" in metin and "✗" in metin
+    assert (kok / "reports" / "grafik.png").stat().st_size > 10_000
+
+
+def test_hiz_kosusu_yoksa_karar_uretilir(kok):
+    shutil.rmtree(kok / "runs" / "asama1" / "hiz")
+    secim(kok)
+    secim(kok)
+    assert karar(kok)[1]["sistemler"]["ham"]["maliyet"] is None
+
+
+def satirlari_degistir(kok, islem):
+    yol = kok / "runs" / "asama1" / "test" / "mubit" / "cikti.jsonl"
+    satirlar = yol.read_text(encoding="utf-8").splitlines(keepends=True)
+    yol.write_text("".join(islem(satirlar)), encoding="utf-8")
+
+
+def hatali_yap(satirlar):
+    kayit = json.loads(satirlar[0]) | {"hata": "RuntimeError: x"}
+    return [json.dumps(kayit, ensure_ascii=False) + "\n", *satirlar[1:]]
+
+
+@pytest.mark.parametrize(
+    ("bozma", "mesaj"),
+    [
+        (lambda k: satirlari_degistir(k, hatali_yap), "hatalı klip"),
+        (lambda k: satirlari_degistir(k, lambda s: s[1:]), "1 klip eksik"),
+        (lambda k: satirlari_degistir(k, lambda s: [*s, s[0]]), "iki kez"),
+        (lambda k: kosu_kur(k, "test", "mubit", durum="suruyor", bitis=None), "bitmemiş"),
+        (lambda k: shutil.rmtree(k / "runs" / "asama1" / "test" / "mubit"), "koşu yok"),
+        (
+            lambda k: (k / "data" / "manifest" / "sessizlik.jsonl").write_bytes(
+                (k / "data" / "manifest" / "sessizlik.jsonl").read_bytes() + b"\n"
+            ),
+            "klip listesi farklı",
+        ),
+    ],
+)
+def test_bozuk_kosuda_karar_uretilmez(kok, bozma, mesaj):
+    secim(kok)
+    secim(kok)
+    bozma(kok)
+    with pytest.raises(SystemExit, match=f"Karar üretilmedi.*{mesaj}"):
+        rapor.main(["karar", "--kok", str(kok)])
+    assert not (kok / "reports").exists()

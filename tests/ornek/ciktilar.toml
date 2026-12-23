@@ -1,0 +1,22 @@
+# Elle yazılmış örnek çıktılar. Burada yazmayan klipte çıktı referansın kendisidir
+# (konuşmasız klipte boş). [test.ham] bütün test sistemlerinin başlangıcıdır.
+
+[dev.ham]
+"gercek_ses/d2" = "Çok güzel bir gün"
+"gercek_ses/d3" = "Çok güzel bir gün"
+"gercek_ses/d4" = "çok güzel bir gün."
+
+[test.ham]
+"gercek_ses/t1" = "♪ Müzik ♪"
+"gercek_ses/t2" = "Altyazı M.K."
+"gercek_ses/t3" = "Abone olmayı unutmayın."
+"gercek_ses/t4" = "Çok güzel bir gün"
+"kuyruk/t1" = "yarın saat üçte arayın abone olun"
+"kuyruk/t2" = "raporu akşama gönderirim izlediğiniz için teşekkürler"
+
+# silero, silero_ayarli ve mubit: test.ham üstüne
+[test.iyi]
+"gercek_ses/t3" = ""
+"gercek_ses/t4" = ""
+"kuyruk/t1" = "yarın saat üçte arayın"
+"kuyruk/t2" = "raporu akşama gönderirim"

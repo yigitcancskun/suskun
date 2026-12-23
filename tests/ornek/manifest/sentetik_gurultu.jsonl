@@ -1,0 +1,2 @@
+{"id": "sentetik_gurultu/d1", "yol": "wav/sentetik_gurultu/d1.wav", "kume": "sentetik_gurultu", "bolme": "dev", "sure_s": 2.0, "referans": "", "kaynak": "sentez", "kaynak_id": "beyaz/-45/5/0", "lisans": "ornek", "ek": {}}
+{"id": "sentetik_gurultu/t1", "yol": "wav/sentetik_gurultu/t1.wav", "kume": "sentetik_gurultu", "bolme": "test", "sure_s": 2.0, "referans": "", "kaynak": "sentez", "kaynak_id": "beyaz/-45/5/1", "lisans": "ornek", "ek": {}}

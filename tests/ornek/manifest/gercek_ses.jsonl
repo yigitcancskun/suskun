@@ -1,0 +1,8 @@
+{"id": "gercek_ses/d1", "yol": "wav/gercek_ses/d1.wav", "kume": "gercek_ses", "bolme": "dev", "sure_s": 2.0, "referans": "", "kaynak": "fsd50k", "kaynak_id": "d1", "lisans": "ornek", "ek": {"tur": "muzik"}}
+{"id": "gercek_ses/d2", "yol": "wav/gercek_ses/d2.wav", "kume": "gercek_ses", "bolme": "dev", "sure_s": 2.0, "referans": "", "kaynak": "fsd50k", "kaynak_id": "d2", "lisans": "ornek", "ek": {"tur": "gurultu"}}
+{"id": "gercek_ses/d3", "yol": "wav/gercek_ses/d3.wav", "kume": "gercek_ses", "bolme": "dev", "sure_s": 2.0, "referans": "", "kaynak": "fsd50k", "kaynak_id": "d3", "lisans": "ornek", "ek": {"tur": "gurultu"}}
+{"id": "gercek_ses/d4", "yol": "wav/gercek_ses/d4.wav", "kume": "gercek_ses", "bolme": "dev", "sure_s": 2.0, "referans": "", "kaynak": "fsd50k", "kaynak_id": "d4", "lisans": "ornek", "ek": {"tur": "gurultu"}}
+{"id": "gercek_ses/t1", "yol": "wav/gercek_ses/t1.wav", "kume": "gercek_ses", "bolme": "test", "sure_s": 2.0, "referans": "", "kaynak": "fsd50k", "kaynak_id": "t1", "lisans": "ornek", "ek": {"tur": "muzik"}}
+{"id": "gercek_ses/t2", "yol": "wav/gercek_ses/t2.wav", "kume": "gercek_ses", "bolme": "test", "sure_s": 2.0, "referans": "", "kaynak": "fsd50k", "kaynak_id": "t2", "lisans": "ornek", "ek": {"tur": "gurultu"}}
+{"id": "gercek_ses/t3", "yol": "wav/gercek_ses/t3.wav", "kume": "gercek_ses", "bolme": "test", "sure_s": 2.0, "referans": "", "kaynak": "fsd50k", "kaynak_id": "t3", "lisans": "ornek", "ek": {"tur": "gurultu"}}
+{"id": "gercek_ses/t4", "yol": "wav/gercek_ses/t4.wav", "kume": "gercek_ses", "bolme": "test", "sure_s": 2.0, "referans": "", "kaynak": "fsd50k", "kaynak_id": "t4", "lisans": "ornek", "ek": {"tur": "gurultu"}}

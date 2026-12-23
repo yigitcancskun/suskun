@@ -1,0 +1,3 @@
+{"id": "kisik/d1", "yol": "wav/kisik/d1.wav", "kume": "kisik", "bolme": "dev", "sure_s": 2.0, "referans": "yarın saat üçte arayın", "kaynak": "sentez", "kaynak_id": "d1", "lisans": "ornek", "ek": {"ebeveyn": ["konusma/d1"]}}
+{"id": "kisik/t1", "yol": "wav/kisik/t1.wav", "kume": "kisik", "bolme": "test", "sure_s": 2.0, "referans": "yarın saat üçte arayın", "kaynak": "sentez", "kaynak_id": "t1", "lisans": "ornek", "ek": {"ebeveyn": ["konusma/t1"]}}
+{"id": "kisik/t2", "yol": "wav/kisik/t2.wav", "kume": "kisik", "bolme": "test", "sure_s": 2.0, "referans": "raporu akşama gönderirim", "kaynak": "sentez", "kaynak_id": "t2", "lisans": "ornek", "ek": {"ebeveyn": ["konusma/t2"]}}

@@ -1,0 +1,60 @@
+# Kelime filtresinin kalıpları (docs/tasarim.md bölüm 7, B2). Satır başına bir kalıp.
+# Filtre bunlara ek olarak, temel sistemin dev konuşmasız kliplerinde en az 3 kez ürettiği
+# tam çıktıları da siler; o liste koşudan hesaplanır, burada durmaz.
+
+# Ek A, kalıplar (1-25)
+Abone olmayı unutmayın.
+Kanalımıza abone olmayı unutmayın.
+Abone olun.
+Beğenmeyi ve abone olmayı unutmayın.
+Videoyu beğenmeyi unutmayın.
+Yorum yapmayı unutmayın.
+İzlediğiniz için teşekkür ederim.
+İzlediğiniz için teşekkürler.
+Dinlediğiniz için teşekkür ederim.
+Teşekkür ederim.
+Teşekkürler.
+Bir sonraki videoda görüşmek üzere.
+Bir sonraki videoda görüşürüz.
+Görüşmek üzere, hoşça kalın.
+Hoşça kalın.
+Kendinize iyi bakın.
+Altyazı.
+Altyazı M.K.
+Çeviri ve altyazı.
+Altyazıları açmayı unutmayın.
+Bildirimleri açmayı unutmayın.
+Kanalıma hoş geldiniz.
+Herkese merhaba.
+Videomuzu paylaşmayı unutmayın.
+Desteğiniz için teşekkür ederim.
+# Aynı kalıpların bitişik yazımı
+Hoşçakalın
+Görüşmek üzere, hoşçakalın
+
+# Scicom-intl/Whisper-Hallucination, lexicon içindeki 24 Türkçe satır, elle temizlenmiş.
+# Atılanlar: "ayı unutmayın", "ayı unutmayın teşekkürler", "mayın teşekkürler"
+# (bir kalıbın ortasından kopmuş parçalar).
+# Düzeltilenler: "i zlediğiniz" -> "izlediğiniz", "hoscakalin" -> "hoşça kalın",
+# "unut" -> "unutmayın", "tıklam" -> "tıklayın", sonu kesik "bir sonraki videoda" korundu.
+Abone ol
+Abone olmayı beğenmeyi ve yorum yapmayı unutmayın
+Abone olmayı ve videoyu beğenmeyi unutmayın
+Abone olmayı yorum yapmayı ve beğen butonuna tıklayın
+Afiyet olsun
+Altyazı M.K.
+Bir sonraki videoda görüşürüz
+Bu videoyu beğenmeyi ve kanalımıza abone olmayı unutmayın
+Görüşürüz
+İzlediğiniz için teşekkür ederim
+İzlediğiniz için teşekkür ederim bir sonraki videoda
+Instagram'da hoşça kalın
+Instagram'da ki videoları da paylaşabilirsiniz
+Kanalıma abone olmayı ve videoyu beğenmeyi unutmayın
+Kanalıma abone olmayı yorum yapmayı ve beğen butonuna
+Olsun
+Tıklamayı unutmayın
+Ve bu şekilde de gizli cimrimizdeki gibi
+www feyyaz tv
+Yeni videolarda görüşünceye kadar hoşçakalın
+Çeviri ve altyazı M.K.

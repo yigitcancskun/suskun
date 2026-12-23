@@ -1,0 +1,25 @@
+müzik
+müzik sesi
+alkış
+alkışlar
+alkış sesi
+gülme
+gülme sesi
+gülüşme
+gülüşmeler
+kahkaha
+kahkahalar
+sessizlik
+zil
+zil sesi
+kapı sesi
+kuş sesi
+kuş sesleri
+rüzgar sesi
+su sesi
+motor sesi
+music
+applause
+laughter
+silence
+bell

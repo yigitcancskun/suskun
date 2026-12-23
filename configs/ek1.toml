@@ -1,17 +1,21 @@
 # Ek ölçüm 1 karar sınırları. Koşulardan önce commit'lenir ve sonuç görüldükten sonra
 # değiştirilmez. Kesirler yazıldığı gibi, yuvarlamasız karşılaştırılır.
 #
-# 1. koşul: yeni `gercek_ses`te `silero_mubit` uydurma oranı `silero_ayarli`dan düşük ve
-# eşleştirilmiş farkın %95 aralığının üst ucu sıfırdan küçük (etiketler hariç ve dahil).
+# Kuralın tamamı: docs/ek1.md bölüm 6. Sınır değerin kendisi koşulu sağlar.
+# 1. koşul: yeni `gercek_ses`te `silero_mubit` uydurma oranı `silero_ayarli`dan en az
+# `en_az_fark` düşük ve yükleyiciye göre kümeli eşleştirilmiş farkın %95 aralığının üst ucu
+# sıfırdan küçük (etiketler hariç ve dahil).
+# 2. ve 3. koşul hem `ham`a hem `silero_ayarli`ya göre tutmalıdır.
 
-wer = "0.005"              # 2. koşul: yeni `konusma`da WER, `ham`a göre en çok bu kadar kötü
-kisik_silinme = "0.02"     # 3. koşul: eski kayıtlarda kısık silinme, `ham`a göre
-kalip_kaybi = "0.05"       # 3. koşul: eski kayıtlarda kalıp kaybı, `ham`a göre
+en_az_fark = "0.01"        # 1. koşul: 600 klipte en az 6 klip
+wer = "0.005"              # 2. koşul: yeni `konusma`da WER en çok bu kadar kötü
+kisik_silinme = "0.02"     # 3. koşul: eski kayıtlarda kısık silinme
+kalip_kaybi = "0.05"       # 3. koşul: eski kayıtlarda kalıp kaybı (görelidir)
 egitim_alt_sinir = "0.05"  # yeni uydurma oranının %95 alt sınırı bunu aşarsa eğitim sorusu açılır
 
-# Yeni klip listelerinin sha256 değerleri; veri hazır olunca, koşulardan önce yazılır.
-# Boş kaldıkça karar üretilmez.
+# Yeni klip listelerinin sha256 değerleri, koşulardan önce yazıldı.
+# Listeler bunlarla aynı değilse karar üretilmez.
 [listeler]
-"data/ek1/gercek_ses" = ""
-"data/ek1/konusma" = ""
-"data/ek1_beden/gercek_ses" = ""
+"data/ek1/gercek_ses" = "4c9d45530a1553896c12588bd84594f51a368c098230b85ac8b8d420ecfbac42"
+"data/ek1/konusma" = "469d26a4f2bd67667ec98090bf026f57f62fd14904a7cd69d95b37dfc5894671"
+"data/ek1_beden/gercek_ses" = "3fda5d2867f06ba27105ab95fa5d3fa24ca4537411fd62bd798883ce716aa037"

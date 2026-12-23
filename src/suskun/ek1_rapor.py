@@ -23,14 +23,12 @@ from suskun.rapor import (
     aralikli,
     kisalt,
     metinleri,
-    puan,
     raporlari_eskit,
     tablo,
     yuzde,
 )
 
 SISTEMLER = ("ham", "silero_ayarli", "mubit", "silero_mubit")
-ESKI_SISTEMLER = ("ham", "silero_ayarli", "silero_mubit")
 YENI, BEDEN, ESKI = "runs/ek1/yeni", "runs/ek1/beden", "runs/ek1/eski"
 RAPOR_DOSYALARI = ("ek1.md", "ek1.json")
 ILK_CUMLE = (
@@ -50,19 +48,31 @@ SINIRLAR = (  # docs/ek1.md bölüm 9
     ),
     "30 saniyeden uzun kayıt ve fısıltı ölçülmez.",
     "`silero_mubit`in hızı ve bellek kullanımı ölçülmez.",
+    (
+        "Uydurma oranlarının yanındaki aralıklar klipleri bağımsız sayar. MediaSpeech "
+        "kayıtlarının hangi videodan geldiği de bilinmiyor; bu yüzden WER farkının aralığı "
+        "olduğundan dar olabilir."
+    ),
 )
 
+RAKIPLER = {"ham": "ham", "ayarli": "silero_ayarli"}  # 2. ve 3. koşulun karşılaştırmaları
 KOSULLAR = {
-    "uydurma": "1. Yeni `gercek_ses`te uydurma `silero_ayarli`dan düşük (etiketler hariç)",
-    "uydurma_etiketler_dahil": "1. Aynısı, etiketler dahil",
-    "wer": "2. Yeni `konusma`da WER, `ham`a göre en çok 0,5 puan kötü",
-    "kisik_silinme": "3. Eski kayıtlarda kısık silinme, `ham`a göre en çok 2 puan kötü",
-    "kalip_kaybi": "3. Eski kayıtlarda kalıp kaybı, `ham`a göre en çok %5",
+    "fark": "1a. Uydurma `silero_ayarli`dan en az 1 puan düşük (etiketler hariç)",
+    "fark_etiketler_dahil": "1a. Aynısı, etiketler dahil",
+    "aralik": "1b. Farkın %95 aralığının üst ucu sıfırın altında (etiketler hariç)",
+    "aralik_etiketler_dahil": "1b. Aynısı, etiketler dahil",
+    **{f"wer_{k}": f"2. WER, `{ad}`a göre en çok 0,5 puan kötü" for k, ad in RAKIPLER.items()},
+    **{
+        f"kisik_{k}": f"3a. Kısık silinme, `{ad}`a göre en çok 2 puan kötü"
+        for k, ad in RAKIPLER.items()
+    },
+    **{f"kalip_{k}": f"3b. Kalıp kaybı, `{ad}`a göre en çok %5" for k, ad in RAKIPLER.items()},
 }
 
 
 @dataclass(frozen=True)
 class Sinirlar:
+    en_az_fark: Fraction
     wer: Fraction
     kisik_silinme: Fraction
     kalip_kaybi: Fraction
@@ -93,29 +103,45 @@ def egitim_sorusu(sistem: Olcum, s: Sinirlar) -> str:
     return "acik" if acik[0] else "kapali"
 
 
+def farklar_hesapla(yeni: dict[str, Olcum], eski: dict[str, Olcum], kume_kimligi: dict) -> dict:
+    """Koşul başına ölçülen değer: `silero_mubit` − karşılaştırılan (kesir) veya aralık.
+
+    `kume_kimligi` `gercek_ses` klibinde yükleyiciyi, `konusma` klibinde `kaynak_id`yi verir.
+    """
+    aday, sonuc = yeni["silero_mubit"], {}
+    rakip = yeni["silero_ayarli"]
+    for tum, ek in ((False, ""), (True, "_etiketler_dahil")):
+        sonuc[f"fark{ek}"] = aday.oran("gercek", tum) - rakip.oran("gercek", tum)
+        sonuc[f"aralik{ek}"] = oran_farki_araligi(aday, rakip, kume_kimligi, "gercek", tum)
+    for k, ad in RAKIPLER.items():
+        sm, diger = eski["silero_mubit"], eski[ad]
+        if not diger.yakalanan:
+            raise KararYok(f"eski {ad} koşusu hiçbir kalıp yakalamadı: kalıp kaybı hesaplanamaz")
+        sonuc[f"wer_{k}"] = aday.wer - yeni[ad].wer
+        sonuc[f"wer_{k}_aralik"] = wer_farki_araligi(aday, yeni[ad], kume_kimligi)
+        sonuc[f"kisik_{k}"] = sm.silinme - diger.silinme
+        sonuc[f"kalip_{k}"] = kalip_kaybi(sm.yakalanan, diger.yakalanan)
+    return sonuc
+
+
 def karar_ver(
     yeni: dict[str, Olcum], eski: dict[str, Olcum], kume_kimligi: dict, s: Sinirlar
 ) -> Karar:
     """Yalnız yeni `gercek_ses` ve `konusma` ile eski `kisik` ve `kalip` sonuçlarını kullanır."""
-    aday, rakip = yeni["silero_mubit"], yeni["silero_ayarli"]
-    tutmayan = []
-    for ad, tum in (("uydurma", False), ("uydurma_etiketler_dahil", True)):
-        ust = oran_farki_araligi(aday, rakip, kume_kimligi, "gercek", tum)[1]
-        if not (aday.oran("gercek", tum) < rakip.oran("gercek", tum) and ust < 0):
-            tutmayan.append(ad)
-    if aday.wer - yeni["ham"].wer > s.wer:
-        tutmayan.append("wer")
-    sm, ham = eski["silero_mubit"], eski["ham"]
-    if not ham.yakalanan:
-        raise KararYok("eski ham koşusu hiçbir kalıp yakalamadı: kalıp kaybı hesaplanamaz")
-    if sm.silinme - ham.silinme > s.kisik_silinme:
-        tutmayan.append("kisik_silinme")
-    if kalip_kaybi(sm.yakalanan, ham.yakalanan) > s.kalip_kaybi:
-        tutmayan.append("kalip_kaybi")
+    d = farklar_hesapla(yeni, eski, kume_kimligi)
+    tutar = {}
+    for ek in ("", "_etiketler_dahil"):
+        tutar[f"fark{ek}"] = -d[f"fark{ek}"] >= s.en_az_fark
+        tutar[f"aralik{ek}"] = d[f"aralik{ek}"][1] < 0
+    for k in RAKIPLER:
+        tutar[f"wer_{k}"] = d[f"wer_{k}"] <= s.wer
+        tutar[f"kisik_{k}"] = d[f"kisik_{k}"] <= s.kisik_silinme
+        tutar[f"kalip_{k}"] = d[f"kalip_{k}"] <= s.kalip_kaybi
+    tutmayan = tuple(ad for ad in KOSULLAR if not tutar[ad])
     return Karar(
         "BIRLIKTE_GEREKMEZ" if tutmayan else "BIRLIKTE_DAHA_IYI",
-        tuple(tutmayan),
-        egitim_sorusu(aday, s),
+        tutmayan,
+        egitim_sorusu(yeni["silero_mubit"], s),
     )
 
 
@@ -143,24 +169,49 @@ def depolari_ac(kok: Path, listeler: dict[str, str]) -> dict[str, Depo]:
     return depolar
 
 
-def kosulari_oku(depolar: dict[str, Depo]) -> tuple[dict, dict, dict]:
-    """`(yeni, beden, eski)`: sistem → klip → `Cikti`. Eksik veya yanlış koşuda `KararYok`."""
-    yeni = {ad: depolar[YENI].kosu("test", ad)[1] for ad in SISTEMLER}
-    beden = {ad: depolar[BEDEN].kosu("test", ad)[1] for ad in SISTEMLER}
+def yukleyicileri_oku(depolar: dict[str, Depo]) -> dict[str, str]:
+    """Yeni `gercek_ses` klibi → yükleyici. Beden dahil hiçbir FSD50K klibinde boş olamaz."""
+    sonuc = {}
+    for klasor in (YENI, BEDEN):
+        klipler = [k for k in depolar[klasor].bolme("test") if k.kume == "gercek_ses"]
+        bos = [k.id for k in klipler if not k.ek.get("yukleyici", "").strip()]
+        if bos:
+            raise KararYok(f"{len(bos)} klipte ek.yukleyici boş, ilki {bos[0]}")
+        if klasor == YENI:
+            sonuc = {k.id: k.ek["yukleyici"] for k in klipler}
+    return sonuc
+
+
+def kosulari_oku(depolar: dict[str, Depo]) -> tuple[dict, dict, dict, dict]:
+    """`(yeni, beden, eski, commitler)`; ilk üçü sistem → klip → `Cikti`.
+
+    Eksik veya yanlış koşuda `KararYok`. `commitler` koşu klasörü → git commit.
+    """
+    commitler = {}
+
+    def oku(klasor: str, ad: str) -> dict:
+        kayit, ciktilar = depolar[klasor].kosu("test", ad)
+        commitler[f"{depolar[klasor].cikti}/test/{ad}"] = kayit["git"]["commit"]
+        return ciktilar
+
+    yeni = {ad: oku(YENI, ad) for ad in SISTEMLER}
+    beden = {ad: oku(BEDEN, ad) for ad in SISTEMLER}
     # İki taraf da aynı `data/manifest` sha256 değerleriyle denetlenir.
-    eski = {ad: depolar["asama1"].kosu("test", ad)[1] for ad in ("ham", "silero_ayarli")}
-    eski["silero_mubit"] = depolar[ESKI].kosu("test", "silero_mubit")[1]
-    farkli = [
-        kimlik
-        for kimlik, c in eski["silero_mubit"].items()
-        if c.vad_konusma_s != eski["silero_ayarli"][kimlik].vad_konusma_s
-    ]
-    if farkli:
-        raise KararYok(
-            f"eski kayıtlarda {len(farkli)} klibin vad_konusma_s değeri silero_ayarli ile "
-            f"aynı değil, ilki {farkli[0]}"
-        )
-    return yeni, beden, eski
+    eski = {ad: oku("asama1", ad) for ad in SISTEMLER if ad != "silero_mubit"}
+    eski["silero_mubit"] = oku(ESKI, "silero_mubit")
+    for adi, grup in (("yeni kayıtlarda", yeni), ("beden seslerinde", beden),
+                      ("eski kayıtlarda", eski)):  # fmt: skip
+        farkli = [
+            kimlik
+            for kimlik, c in grup["silero_mubit"].items()
+            if c.vad_konusma_s != grup["silero_ayarli"][kimlik].vad_konusma_s
+        ]
+        if farkli:
+            raise KararYok(
+                f"{adi} {len(farkli)} klibin vad_konusma_s değeri silero_ayarli ile aynı "
+                f"değil, ilki {farkli[0]}"
+            )
+    return yeni, beden, eski, commitler
 
 
 # --- rapor ---
@@ -169,25 +220,16 @@ def kosulari_oku(depolar: dict[str, Depo]) -> tuple[dict, dict, dict]:
 def ek1_yap(kok: Path) -> Karar:
     s, listeler = ayar_oku(kok / "configs" / "ek1.toml")
     depolar = depolari_ac(kok, listeler)
-    yeni, beden, eski = kosulari_oku(depolar)
+    yukleyiciler = yukleyicileri_oku(depolar)
+    yeni, beden, eski, commitler = kosulari_oku(depolar)
     yeni_o = {ad: depolar[YENI].olc("test", metinleri(c)) for ad, c in yeni.items()}
     eski_o = {ad: depolar[ESKI].olc("test", metinleri(c)) for ad, c in eski.items()}
-    kimlikler = {k.id: k.kaynak_id for k in depolar[YENI].bolme("test")}
+    kimlikler = {k.id: k.kaynak_id for k in depolar[YENI].bolme("test")} | yukleyiciler
     karar = karar_ver(yeni_o, eski_o, kimlikler, s)
-
-    farklar = {
-        "uydurma": oran_farki_araligi(
-            yeni_o["silero_mubit"], yeni_o["silero_ayarli"], kimlikler, "gercek"
-        ),
-        "uydurma_etiketler_dahil": oran_farki_araligi(
-            yeni_o["silero_mubit"], yeni_o["silero_ayarli"], kimlikler, "gercek", True
-        ),
-        "wer": wer_farki_araligi(yeni_o["silero_mubit"], yeni_o["ham"], kimlikler),
-    }
+    degerler = farklar_hesapla(yeni_o, eski_o, kimlikler)
     beden_metinli = {
         ad: [k for k, x in sorted(c.items()) if kelimeler(x.metin)] for ad, c in beden.items()
     }
-
     turler = {k.id: k.ek["tur"] for k in depolar[YENI].bolme("test") if k.kume == "gercek_ses"}
 
     def sayim(sonuclar, tum: bool) -> dict:
@@ -200,42 +242,35 @@ def ek1_yap(kok: Path) -> Karar:
                 veri[f"{kume}{ek}"] = sayim(getattr(o, kume).values(), tum)
         return veri | {"wer": float(o.wer)}
 
-    sm, ham = eski_o["silero_mubit"], eski_o["ham"]
-    degerler = {
-        "wer_farki": float(yeni_o["silero_mubit"].wer - yeni_o["ham"].wer),
-        "kisik_silinme_farki": float(sm.silinme - ham.silinme),
-        "kalip_kaybi": float(kalip_kaybi(sm.yakalanan, ham.yakalanan)),
+    veri = asdict(karar) | {
+        "degerler": {
+            ad: list(d) if isinstance(d, tuple) else float(d) for ad, d in degerler.items()
+        },
+        "dogrulama": {
+            ad: ozet(o, ("gercek",))
+            | {
+                tur: sayim([x for i, x in o.gercek.items() if turler[i] == tur], False)
+                for tur in TURLER
+            }
+            for ad, o in yeni_o.items()
+        },
+        "kesif": {
+            ad: ozet(o, ("gercek", "kuyruk", "sentetik"))
+            | {
+                "kisik_silinen": sum(o.kisik.values()),
+                "kisik_klip": len(o.kisik),
+                "kalip_yakalanan": o.yakalanan,
+                "kalip_klip": len(o.kalip),
+            }
+            for ad, o in eski_o.items()
+        },
+        "beden_metinli_klip": {ad: len(k) for ad, k in beden_metinli.items()},
+        "kosu_commitleri": commitler,
     }
-    veri = (
-        asdict(karar)
-        | degerler
-        | {
-            "fark_araligi": farklar,
-            "dogrulama": {
-                ad: ozet(o, ("gercek",))
-                | {
-                    tur: sayim([x for i, x in o.gercek.items() if turler[i] == tur], False)
-                    for tur in TURLER
-                }
-                for ad, o in yeni_o.items()
-            },
-            "kesif": {
-                ad: ozet(o, ("gercek", "kuyruk", "sentetik"))
-                | {
-                    "kisik_silinen": sum(o.kisik.values()),
-                    "kisik_klip": len(o.kisik),
-                    "kalip_yakalanan": o.yakalanan,
-                    "kalip_klip": len(o.kalip),
-                }
-                for ad, o in eski_o.items()
-            },
-            "beden_metinli_klip": {ad: len(k) for ad, k in beden_metinli.items()},
-        }
-    )
     raporlar = kok / "reports"
     raporlar.mkdir(exist_ok=True)
     metin = rapor_metni(
-        depolar, karar, degerler, farklar, yeni, beden, beden_metinli, yeni_o, eski_o
+        depolar, karar, degerler, yeni, beden, beden_metinli, yeni_o, eski_o, commitler
     )
     (raporlar / "ek1.md").write_text(metin, encoding="utf-8", newline="\n")
     (raporlar / "ek1.json").write_text(
@@ -248,8 +283,14 @@ def hucre(metin: str) -> str:
     return kisalt(" ".join(metin.split())) or "(boş)"
 
 
+def ikili(deger) -> str:
+    """Puan, iki ondalık ve işaretli; aralıkta iki ucu."""
+    uclar = deger if isinstance(deger, tuple) else (deger,)
+    return " … ".join(f"{float(d) * 100:+.2f}".replace(".", ",") for d in uclar)
+
+
 def rapor_metni(
-    depolar, karar, degerler, farklar, yeni, beden, beden_metinli, yeni_o, eski_o
+    depolar, karar, degerler, yeni, beden, beden_metinli, yeni_o, eski_o, commitler
 ) -> str:
     aday, rakip = yeni_o["silero_mubit"], yeni_o["silero_ayarli"]
     turler = {k.id: k.ek["tur"] for k in depolar[YENI].bolme("test") if k.kume == "gercek_ses"}
@@ -308,17 +349,18 @@ def rapor_metni(
         "",
     ]
 
-    def fark(ad):
-        nokta = float(aday.oran("gercek", ad != "uydurma") - rakip.oran("gercek", ad != "uydurma"))
-        return f"fark {puan((nokta,))} puan, %95 aralık {puan(farklar[ad])}"
-
-    olculen = {
-        "uydurma": fark("uydurma"),
-        "uydurma_etiketler_dahil": fark("uydurma_etiketler_dahil"),
-        "wer": f"fark {puan((degerler['wer_farki'],))} puan, %95 aralık {puan(farklar['wer'])}",
-        "kisik_silinme": f"fark {puan((degerler['kisik_silinme_farki'],))} puan (keşif)",
-        "kalip_kaybi": f"kayıp {yuzde(degerler['kalip_kaybi'])} (keşif)",
-    }
+    olculen = {}
+    for ek in ("", "_etiketler_dahil"):
+        olculen[f"fark{ek}"] = f"fark {ikili(degerler[f'fark{ek}'])} puan"
+        olculen[f"aralik{ek}"] = f"%95 aralık {ikili(degerler[f'aralik{ek}'])} puan"
+    for k in RAKIPLER:
+        olculen[f"wer_{k}"] = (
+            f"fark {ikili(degerler[f'wer_{k}'])} puan, "
+            f"%95 aralık {ikili(degerler[f'wer_{k}_aralik'])}"
+        )
+        olculen[f"kisik_{k}"] = f"fark {ikili(degerler[f'kisik_{k}'])} puan (keşif)"
+        kayip = f"{float(degerler[f'kalip_{k}']) * 100:.2f}".replace(".", ",")
+        olculen[f"kalip_{k}"] = f"kayıp %{kayip} (keşif)"
     s += tablo(
         ["Koşul", "ölçülen", "sonuç"],
         [[metin, olculen[ad], sonuc(ad)] for ad, metin in KOSULLAR.items()],
@@ -335,10 +377,14 @@ def rapor_metni(
         (
             f"{soru} Ölçüt, `silero_mubit`in yeni kayıtlardaki uydurma oranının %95 alt sınırının "
             f"%5'i aşmasıdır: etiketler hariç {k}/{n} (alt sınır {yuzde(wilson(k, n)[0])}), "
-            f"etiketler dahil {k_tum}/{n} (alt sınır {yuzde(wilson(k_tum, n)[0])})."
+            f"etiketler dahil {k_tum}/{n} (alt sınır {yuzde(wilson(k_tum, n)[0])}). "
+            f"Üst sınır: etiketler hariç {yuzde(wilson(k, n)[1])}, etiketler dahil "
+            f"{yuzde(wilson(k_tum, n)[1])}."
         ),
         "",
     ]
+    if karar.egitim_sorusu != "acik":
+        s += ["Sorunun açılmaması, eğitimin gereksiz olduğunu göstermez.", ""]
 
     n_beden = len(depolar[BEDEN].bolme("test"))
     s += [
@@ -396,6 +442,9 @@ def rapor_metni(
         if i in turler and kelimeler(c.metin)
     ]
     s += tablo(["Klip", "tür", "metin"], dolu) if dolu else ["Yok.", ""]
+
+    s += ["## Koşu kaydı", ""]
+    s += tablo(["Koşu", "git commit"], [[f"`{ad}`", f"`{c}`"] for ad, c in commitler.items()])
 
     s += ["## Sınırlar", "", *[f"- {x}" for x in SINIRLAR]]
     return "\n".join(s) + "\n"

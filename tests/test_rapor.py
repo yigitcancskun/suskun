@@ -291,3 +291,54 @@ def test_dev_verisi_degisince_ikinci_cagri_durur(kok):
     kosu_kur(kok, "dev", "ham_serbest_zd1", {"gercek_ses/d2": "uydurma cümle"})
     with pytest.raises(SystemExit, match="uyuşmuyor .temel: 'ham' .beklenen 'ham_serbest'"):
         rapor.main(["secim", "--kok", str(kok)])
+
+
+# `dev`'de `ham`'ın K'sini düşüren ama kaliteyi bozan çıktılar.
+SESSIZ = {f"gercek_ses/d{i}": "" for i in (2, 3, 4)}
+WER_BOZUK = SESSIZ | {"konusma/d1": "bambaşka sözler"}
+SILEN = SESSIZ | {"kisik/d1": ""}
+
+
+@pytest.mark.parametrize("bozuk", [WER_BOZUK, SILEN], ids=["wer", "kisik"])
+def test_kaliteyi_bozan_ham_serbest_temel_olmaz(kok, bozuk):
+    for aday in rapor.HAM_SERBEST_ADAYLARI:
+        kosu_kur(kok, "dev", aday, bozuk)
+    assert secim(kok)["temel"] == "ham"
+
+
+@pytest.mark.parametrize("bozuk", [WER_BOZUK, SILEN], ids=["wer", "kisik"])
+def test_ham_serbest_adaylarindan_guvenli_olan_secilir(kok, bozuk):
+    # Damga açık aday daha düşük K'li ama güvensiz; damgasız aday güvenli.
+    kosu_kur(kok, "dev", "ham_serbest_zd1", bozuk)
+    kosu_kur(kok, "dev", "ham_serbest_zd0", CIKTILAR["dev"]["ham"] | {"gercek_ses/d2": ""})
+    assert secim(kok) == {"temel": "ham_serbest", "ham_serbest_zaman_damgasi": False}
+
+
+def test_silero_kelime_silero_ayarliya_dayanir(kok):
+    secim(kok)
+    secim(kok)
+    # Yalnız silero_ayarli'ın ürettiği, listede olmayan bir uydurma.
+    iyi = CIKTILAR["test"]["ham"] | CIKTILAR["test"]["iyi"]
+    kosu_kur(kok, "test", "silero_ayarli", iyi | {"gercek_ses/t4": "yalnız ayarlıda çıkan söz"})
+    sistemler = karar(kok)[1]["sistemler"]
+    assert sistemler["silero_kelime"]["k"] == 0.25 == sistemler["silero_ayarli"]["k"] - 0.25
+
+
+def manifesti_cikar(kayit):
+    kayit["manifestler"] = [m for m in kayit["manifestler"] if m["kume"] != "kisik"]
+
+
+def klipsiz_listenin_shasini_boz(kayit):
+    liste = next(m for m in kayit["manifestler"] if m["kume"] == "sessizlik")
+    assert liste["klip_sayisi"] == 0
+    liste["sha256"] = "0" * 64
+
+
+@pytest.mark.parametrize(
+    ("degistir", "kume"),
+    [(manifesti_cikar, "kisik"), (klipsiz_listenin_shasini_boz, "sessizlik")],
+)
+def test_kayittaki_liste_ozetleri_dosyalarla_karsilastirilir(kok, degistir, kume):
+    kaydi_degistir(kok, "ham", degistir, "dev")
+    with pytest.raises(SystemExit, match=f"dev/ham: klip listesi farklı: {kume}"):
+        rapor.main(["secim", "--kok", str(kok)])

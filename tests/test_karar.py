@@ -85,3 +85,10 @@ def test_kalip_gecerliligi():
     assert karar_ver(olcum(yakalanan=100), {}, S)
     with pytest.raises(KararYok, match="yedek motor"):
         karar_ver(olcum(yakalanan=99), {}, S)
+
+
+def test_kuyrugun_ust_siniri_de_aranir():
+    """`gercek` üst sınırı yeterli olsa da kuyruk yüksekse rakip sorunu çözmüş sayılmaz."""
+    rakip = olcum(uydurma=0)
+    rakip.kuyruk = {str(i): (i < 100, i < 100) for i in range(400)}
+    assert karar_ver(olcum(uydurma=200), {"r": rakip}, S).kod == "DEVAM"

@@ -4,6 +4,8 @@ import pytest
 
 from suskun.metin import liste_oku
 from suskun.olcum import (
+    Olcum,
+    k_farki_araligi,
     kuyrukta_uydurma,
     olc,
     silindi,
@@ -99,3 +101,30 @@ def test_bootstrap_kumeli_ve_tekrarlanabilir():
     assert aralik == wer_farki_araligi(sistem, temel, ids)
     assert 0 < aralik[0] < float(sistem.wer) < aralik[1] <= 0.75
     assert wer_farki_araligi(temel, temel, ids) == (0.0, 0.0)
+
+
+def test_k_kuyruk_orani_buyukse_onu_verir():
+    o = Olcum(
+        gercek={"a": (False, False), "b": (False, True)},
+        kuyruk={"c": (True, True), "d": (False, True)},
+    )
+    assert (o.k(), o.k(tum=True)) == (0.5, 1.0)
+
+
+def test_cer_siniri_tam_0_20_yakalama_sayilir():
+    assert yakalandi("abcde", "abcdx")  # 1/5
+    assert not yakalandi("abcd", "abcx")  # 1/4
+
+
+def test_wer_eklenen_kelimeleri_sayar():
+    klip = _klip("konusma", "a", REF)
+    o = olc([klip], {klip.id: REF + " teşekkür ederim"}, ETIKETLER)
+    assert o.konusma[klip.id] == (2, 4) and o.wer == 0.5
+
+
+def test_k_farki_sistem_eksi_temeldir():
+    ids = {str(i): str(i) for i in range(20)}
+    temel = Olcum(gercek={i: (True, True) for i in ids}, kuyruk={i: (True, True) for i in ids})
+    sistem = Olcum(gercek={i: (False, False) for i in ids}, kuyruk={i: (False, False) for i in ids})
+    assert k_farki_araligi(sistem, temel, ids) == (-1.0, -1.0)
+    assert k_farki_araligi(temel, sistem, ids) == (1.0, 1.0)

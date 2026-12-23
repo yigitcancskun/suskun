@@ -136,6 +136,8 @@ def test_bolutte_eksik_alan_reddedilir():
         {"ek": {"cumle_no": "3"}},
         {"ek": {"ebeveyn": "konusma/2"}},
         {"kume": "sessizlik", "id": "sessizlik/1"},  # referans dolu
+        {"kume": "gercek_ses", "id": "gercek_ses/1", "referans": "", "kaynak": "FSD50K"},
+        {"kaynak_id": ""},
     ],
 )
 def test_gecersiz_klip_reddedilir(degisen):

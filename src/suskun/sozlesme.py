@@ -113,6 +113,12 @@ class Klip:
         _sart(0 < self.sure_s <= EN_UZUN_SURE_S, f"sure_s: (0, 30] olmalı, gelen {self.sure_s}")
         if self.kume in KONUSMASIZ_KUMELER:
             _sart(self.referans == "", f"referans: {self.kume} konuşmasızdır, boş olmalı")
+        if self.kume == "gercek_ses":
+            # Başka yazılırsa ("FSD50K") sızıntı denetimi sessizce atlanır.
+            _sart(
+                self.kaynak == KAYNAK_FSD50K,
+                f"kaynak: gercek_ses için {KAYNAK_FSD50K!r} olmalı, gelen {self.kaynak!r}",
+            )
         _sart(isinstance(self.ek, dict), "ek: nesne olmalı")
         for ad, deger in self.ek.items():
             _sart(ad in EK_ALANLARI, f"ek: bilinmeyen ad {ad!r}")

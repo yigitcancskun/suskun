@@ -2,7 +2,15 @@ import copy
 
 import pytest
 
-from suskun.sozlesme import KOSU_SEMASI, SozlesmeHatasi, kosu_dogrula, kosu_oku, kosu_yaz
+from suskun.sozlesme import (
+    KOSU_DEVAM_ANAHTARLARI,
+    KOSU_SEMASI,
+    SozlesmeHatasi,
+    kosu_devam_farklari,
+    kosu_dogrula,
+    kosu_oku,
+    kosu_yaz,
+)
 
 
 def kayit(**degisen):
@@ -128,3 +136,31 @@ def test_tutarsiz_veya_gecersiz_kayit_reddedilir(degisen, tmp_path):
     with pytest.raises(SozlesmeHatasi):
         kosu_yaz(tmp_path / "kosu.json", kayit(**degisen))
     assert not (tmp_path / "kosu.json").exists()
+
+
+@pytest.mark.parametrize(
+    "degisen, fark",
+    [
+        ({"sistem": "ham"}, "sistem"),
+        ({"bolme": "test"}, "bolme"),
+        ({"model__commit": "def"}, "model"),
+        ({"cozumleme__beam_size": 1}, "cozumleme"),
+        ({"vad": None}, "vad"),
+        ({"manifestler": []}, "manifestler"),
+    ],
+)
+def test_devam_icin_ayni_olmasi_gerekenler(degisen, fark):
+    assert kosu_devam_farklari(kayit(), kayit(**degisen)) == [fark]
+
+
+def test_devamda_bilgi_alanlari_degisebilir():
+    yeni = kayit(durum="suruyor", bitis=None, oturum_sayisi=2, bellek__tepe_mib=4000)
+    assert kosu_devam_farklari(kayit(), yeni) == []
+    assert set(KOSU_DEVAM_ANAHTARLARI) == {
+        "sistem",
+        "bolme",
+        "model",
+        "cozumleme",
+        "vad",
+        "manifestler",
+    }

@@ -449,6 +449,15 @@ def kosu_dogrula(kayit: dict) -> None:
         _sart(kayit["git"]["temiz"], "kosu: test koşusunda git.temiz doğru olmalı")
 
 
+# Yarıda kalan koşu ancak bunlar aynıysa sürer (tasarım bölüm 6).
+KOSU_DEVAM_ANAHTARLARI = ("sistem", "bolme", "model", "cozumleme", "vad", "manifestler")
+
+
+def kosu_devam_farklari(eski: dict, yeni: dict) -> list[str]:
+    """Eski koşunun sürmesine engel olan anahtarlar; boş liste "sürebilir" demektir."""
+    return [ad for ad in KOSU_DEVAM_ANAHTARLARI if eski[ad] != yeni[ad]]
+
+
 def kosu_oku(yol: str | os.PathLike) -> dict:
     try:
         kayit = json.loads(Path(yol).read_text(encoding="utf-8"))

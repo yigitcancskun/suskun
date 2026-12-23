@@ -373,6 +373,16 @@ def en_sik_uydurulanlar(depo: Depo, metinler: dict[str, str], sayi: int = 10) ->
     return sorted(sayim.items(), key=lambda o: (-o[1], o[0]))[:sayi]
 
 
+EN_UZUN_METIN = 60
+
+
+def kisalt(metin: str) -> str:
+    """Tabloyu bozan uzun tekrarları kısaltır, asıl uzunluğu yanında söyler."""
+    if len(metin) <= EN_UZUN_METIN:
+        return metin
+    return f"{metin[:EN_UZUN_METIN]}… ({len(metin)} karakter)"
+
+
 def en_iyi_rakip(olcumler: dict[str, Olcum], temel: str, asilan: dict) -> str | None:
     rakipler = [ad for ad in olcumler if ad != temel]
     guvenli = [ad for ad in rakipler if not asilan[ad]]
@@ -397,27 +407,68 @@ def grafik_ciz(yol: Path, olcumler: dict[str, Olcum], temel: str, s) -> None:
 
     sekil, eksen = plt.subplots(figsize=(8, 6), dpi=150)
     xler, yler = [x for x, _ in noktalar], [y for _, y in noktalar]
-    sag = max(*xler, hedef_x, 1) * 1.25
+    sag = min(100, max(*xler, hedef_x, 1) * 1.25)
     alt, ust = max(0, min(*yler, hedef_y) - 8), 104
     eksen.set_xlim(-sag * 0.02, sag)
     eksen.set_ylim(alt, ust)
     eksen.axvspan(
         -sag * 0.02, hedef_x, ymin=(hedef_y - alt) / (ust - alt), color="tab:green", alpha=0.15
     )
-    eksen.text(0, ust - 1.5, "hedef bölge", color="darkgreen", va="top")
-    eksen.scatter(xler, yler, color="black", zorder=3)
-    for (x, y), adlar in noktalar.items():
-        sagda = x > sag * 0.7
-        eksen.annotate(
-            ", ".join(adlar), (x, y), textcoords="offset points",
-            xytext=(-6 if sagda else 6, 5), ha="right" if sagda else "left", fontsize=8,
-        )  # fmt: skip
+    bolge = eksen.text(hedef_x, ust - 1, "hedef bölge", color="darkgreen", ha="right", va="top")
+    eksen.scatter(xler, yler, color="black", zorder=3, clip_on=False)
     eksen.set_xlabel("Kalan uydurma, K (%)")
     eksen.set_ylabel("Kalıp yakalama, 1–25 (%)")
     eksen.grid(alpha=0.3)
     sekil.tight_layout()
+    adlandir(sekil, eksen, noktalar, bolge)
     sekil.savefig(yol)
     plt.close(sekil)
+
+
+def adlandir(sekil, eksen, noktalar: dict, bolge) -> None:
+    """Her noktanın adını başka ad, çizgi, nokta ve bölge yazısıyla çakışmayan ilk yere koyar.
+
+    Adlar noktaya çizgiyle bağlanır; üst yarıdaki noktaların adı aşağıya, alttakilerin
+    yukarıya dizilir. Hiçbir çizgi başka bir adın içinden geçmez.
+    """
+    from matplotlib.text import Text
+    from matplotlib.transforms import Bbox
+
+    sekil.canvas.draw()
+    cizici = sekil.canvas.get_renderer()
+    alan = eksen.get_window_extent(cizici)
+    dolu = [bolge.get_window_extent(cizici)]
+    for x, y in noktalar:
+        px, py = eksen.transData.transform((x, y))
+        dolu.append(Bbox.from_bounds(px - 7, py - 7, 14, 14))
+    cizgiler = []  # önceki bağlantı çizgileri üzerindeki örnek noktalar, piksel
+    orta = sum(eksen.get_ylim()) / 2
+    for (x, y), adlar in sorted(noktalar.items(), key=lambda o: (-o[0][0], o[0][1])):
+        yon = -1 if y > orta else 1
+        adaylar = [(dx, yon * dy) for dy in range(18, 200, 16) for dx in (12, -12)]
+        for dx, dy in adaylar:
+            yazi = eksen.annotate(
+                ", ".join(adlar), (x, y), textcoords="offset points", xytext=(dx, dy),
+                ha="left" if dx > 0 else "right", va="center", fontsize=8,
+                arrowprops={"arrowstyle": "-", "color": "gray", "linewidth": 0.6, "shrinkA": 1},
+            )  # fmt: skip
+            yazi.update_positions(cizici)
+            kutu = Text.get_window_extent(yazi, cizici)
+            nokta = eksen.transData.transform((x, y))
+            uc = np.clip(nokta, kutu.min, kutu.max)  # kutunun noktaya en yakın yeri
+            cizgi = [nokta + (uc - nokta) * t for t in np.linspace(0.05, 0.95, 40)]
+            if (
+                kutu.x0 >= alan.x0
+                and kutu.x1 <= alan.x1
+                and not any(kutu.overlaps(o) for o in dolu)
+                and not any(kutu.contains(*p) for p in cizgiler)
+                and not any(o.contains(*p) for o in dolu[1 + len(noktalar) :] for p in cizgi)
+            ):
+                break
+            if (dx, dy) != adaylar[-1]:
+                yazi.remove()
+        dolu.append(kutu)
+        cizgiler += cizgi
 
 
 def karar_yap(depo: Depo) -> karar_modulu.Karar:
@@ -490,14 +541,7 @@ def rapor_metni(depo, secim, karar, metinler, olcumler, asilan, maliyetler, olcu
     ]
     if karar.yalniz_kalip_yuzunden:
         s += [f"**{karar_modulu.YAPAY_SES_CUMLESI}**", ""]
-        for ad in karar.yalniz_kalip_yuzunden:
-            kayip = [
-                k for k in test
-                if k.id in temel.kalip and temel.kalip[k.id] and not olcumler[ad].kalip[k.id]
-            ]  # fmt: skip
-            s += [f"`{ad}` yalnızca kalıp kaybı yüzünden elendi. Kaybettiği klipler:", ""]
-            s += [f"- `{k.id}`: {k.referans} → {metinler[ad][k.id] or '(boş)'}" for k in kayip]
-            s += [""]
+        s += ["Kalıp kaybı yüzünden elenenlerin klip listeleri ana tablonun altındadır.", ""]
 
     s += ["## Ana tablo", "", "Uydurma oranları (parantez içinde Wilson %95 aralığı):", ""]
     satirlar = [
@@ -562,6 +606,16 @@ def rapor_metni(depo, secim, karar, metinler, olcumler, asilan, maliyetler, olcu
         ],
     )
 
+    for ad in karar.yalniz_kalip_yuzunden:
+        kayip = [
+            k for k in test
+            if k.id in temel.kalip and temel.kalip[k.id] and not olcumler[ad].kalip[k.id]
+        ]  # fmt: skip
+        baslik = f"<code>{ad}</code> yalnızca kalıp kaybı yüzünden elendi: {len(kayip)} klip"
+        s += ["<details>", f"<summary>{baslik} kaybetti</summary>", ""]
+        s += [f"- `{k.id}`: {k.referans} → {metinler[ad][k.id] or '(boş)'}" for k in kayip]
+        s += ["", "</details>", ""]
+
     s += ["## Kalan uydurma ve kalıp yakalama", "", "![K ve kalıp yakalama](grafik.png)", ""]
 
     s += ["## En sık uydurulan cümleler", ""]
@@ -570,7 +624,11 @@ def rapor_metni(depo, secim, karar, metinler, olcumler, asilan, maliyetler, olcu
             continue
         s += [f"`{ad}`:", ""]
         liste = en_sik_uydurulanlar(depo, metinler[ad])
-        s += tablo(["Metin", "Kez"], [[m, str(n)] for m, n in liste]) if liste else ["Yok.", ""]
+        s += (
+            tablo(["Metin", "Kez"], [[kisalt(m), str(n)] for m, n in liste])
+            if liste
+            else ["Yok.", ""]
+        )
 
     s += ["## Müzik ve gürültü (`gercek_ses`)", ""]
     turler = {k.id: k.ek["tur"] for k in test if k.kume == "gercek_ses"}

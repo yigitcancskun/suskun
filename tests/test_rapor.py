@@ -158,6 +158,11 @@ def test_uctan_uca_rapor(kok):
     assert metin.splitlines()[2].startswith("**DEVAM**")
     assert "Bu sonuç yapay kalıp seslerine dayanıyor." in metin
     assert veri["yalniz_kalip_yuzunden"] == ["kelime", "silero_kelime"]
+    # Karar ve tablo önce gelir; kayıp klipler sayısı yazan kapalı bölümlerdedir.
+    assert metin.index("## Ana tablo") < metin.index("<details>")
+    assert metin.count("<details>") == metin.count("</details>") == 2
+    assert "<code>kelime</code> yalnızca kalıp kaybı yüzünden elendi: 3 klip" in metin
+    assert metin.count("- `kalip/t1`: Abone olmayı unutmayın. → (boş)") == 2
     assert (veri["kod_k"], veri["kod_k_tum"], veri["temel"]) == ("DEVAM", "DEVAM", "ham")
     assert veri["olculemeyen"] == ["ten_ayarli"] and "`ten_ayarli` ölçülemedi." in metin
     assert len(veri["sistemler"]) == 8
@@ -363,3 +368,8 @@ def test_en_iyi_rakip_ham_ise_bir_kez_yazilir(kok, monkeypatch):
     monkeypatch.setattr(rapor, "en_iyi_rakip", lambda *a: "ham")
     bolum = karar(kok)[0].split("## En sık uydurulan cümleler")[1].split("\n## ")[0]
     assert bolum.count("`ham`:") == 1
+
+
+def test_uzun_metin_kisaltilir_ve_uzunlugu_yazilir():
+    assert rapor.kisalt("a" * 60) == "a" * 60
+    assert rapor.kisalt("a" * 61) == "a" * 60 + "… (61 karakter)"

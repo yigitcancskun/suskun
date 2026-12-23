@@ -385,6 +385,8 @@ def _manifestler(deger, ad: str) -> None:
     sema = {"kume": _secenek(*KUMELER), "yol": _metin, "sha256": _metin, "klip_sayisi": _adet}
     for i, oge in enumerate(deger):
         _nesne(oge, sema, f"{ad}[{i}]")
+    kumeler = [oge["kume"] for oge in deger]
+    _sart(len(kumeler) == len(set(kumeler)), f"{ad}: bir küme en çok bir kez geçer: {kumeler}")
 
 
 def _paketler(deger, ad: str) -> None:

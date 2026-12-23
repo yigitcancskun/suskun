@@ -193,3 +193,9 @@ def test_devamda_bilgi_alanlari_degisebilir():
 def test_yanlis_tur_veya_eksik_alt_anahtar_reddedilir(degisen, hata):
     with pytest.raises(SozlesmeHatasi, match=hata):
         kosu_dogrula(kayit(**degisen))
+
+
+def test_manifestlerde_ayni_kume_iki_kez_reddedilir():
+    liste = kayit()["manifestler"][0]
+    with pytest.raises(SozlesmeHatasi, match="en çok bir kez"):
+        kosu_dogrula(kayit(manifestler=[liste, liste | {"yol": "baska"}]))

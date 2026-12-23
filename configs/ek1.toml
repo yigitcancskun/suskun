@@ -1,0 +1,17 @@
+# Ek ölçüm 1 karar sınırları. Koşulardan önce commit'lenir ve sonuç görüldükten sonra
+# değiştirilmez. Kesirler yazıldığı gibi, yuvarlamasız karşılaştırılır.
+#
+# 1. koşul: yeni `gercek_ses`te `silero_mubit` uydurma oranı `silero_ayarli`dan düşük ve
+# eşleştirilmiş farkın %95 aralığının üst ucu sıfırdan küçük (etiketler hariç ve dahil).
+
+wer = "0.005"              # 2. koşul: yeni `konusma`da WER, `ham`a göre en çok bu kadar kötü
+kisik_silinme = "0.02"     # 3. koşul: eski kayıtlarda kısık silinme, `ham`a göre
+kalip_kaybi = "0.05"       # 3. koşul: eski kayıtlarda kalıp kaybı, `ham`a göre
+egitim_alt_sinir = "0.05"  # yeni uydurma oranının %95 alt sınırı bunu aşarsa eğitim sorusu açılır
+
+# Yeni klip listelerinin sha256 değerleri; veri hazır olunca, koşulardan önce yazılır.
+# Boş kaldıkça karar üretilmez.
+[listeler]
+"data/ek1/gercek_ses" = ""
+"data/ek1/konusma" = ""
+"data/ek1_beden/gercek_ses" = ""

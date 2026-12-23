@@ -25,11 +25,13 @@ KURULUS_SECIMI = {
 }
 
 
-def kosu_kur(kok, bolme, sistem, metinler=None, **degisen):
+def kosu_kur(
+    kok, bolme, sistem, metinler=None, secim=None, veri="data", cikti="runs/asama1", **degisen
+):
     """`metinler` dışındaki kliplerde çıktı referanstır."""
-    depo = rapor.Depo(kok)
+    depo = rapor.Depo(kok, veri, cikti)
     sistemler = kosucu.toml_oku(kok / "configs" / "sistemler.toml")
-    cozulen = kosucu.sistem_coz(sistem, sistemler, KURULUS_SECIMI)
+    cozulen = kosucu.sistem_coz(sistem, sistemler, secim or KURULUS_SECIMI)
     klipler = depo.hiz_klipleri() if bolme == "hiz" else depo.bolme(bolme)
     ciktilar = []
     isinma = {k.id for k in klipler[: rapor.HIZ_ISINMA]} if bolme == "hiz" else set()

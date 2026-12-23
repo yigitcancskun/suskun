@@ -163,6 +163,17 @@ def wer_farki_araligi(sistem: Olcum, temel: Olcum, kume_kimligi: dict) -> tuple[
     return _aralik((w @ hata) / kelime)
 
 
+def oran_farki_araligi(
+    sistem: Olcum, temel: Olcum, kume_kimligi: dict, kume: str, tum: bool = False
+) -> tuple[float, float]:
+    """Tek kümenin uydurma oranı farkının (sistem − temel) aralığı; fark yoksa tam sıfırdır."""
+    ids = sorted(getattr(temel, kume))
+    w = _agirliklar(ids, kume_kimligi, np.random.default_rng(TOHUM))
+    s, t = getattr(sistem, kume), getattr(temel, kume)
+    fark = np.array([int(s[i][tum]) - int(t[i][tum]) for i in ids])
+    return _aralik((w @ fark) / w.sum(axis=1))
+
+
 def k_farki_araligi(
     sistem: Olcum, temel: Olcum, kume_kimligi: dict, tum: bool = False
 ) -> tuple[float, float]:

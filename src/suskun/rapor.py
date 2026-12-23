@@ -93,11 +93,11 @@ def alan_farklari(kayit: dict, beklenen: dict) -> list[str]:
 class Depo:
     """Klip listeleri, koşu klasörleri ve ayar dosyaları."""
 
-    def __init__(self, kok: Path):
-        self.kok = kok
-        dosyalar = sorted((kok / "data" / "manifest").glob("*.jsonl"))
+    def __init__(self, kok: Path, veri: str = "data", cikti: str = "runs/asama1"):
+        self.kok, self.cikti = kok, cikti
+        dosyalar = sorted((kok / veri / "manifest").glob("*.jsonl"))
         if not dosyalar:
-            raise KararYok(f"klip listesi yok: {kok / 'data' / 'manifest'}")
+            raise KararYok(f"klip listesi yok: {veri}/manifest")
         self.klipler = [k for d in dosyalar for k in klipleri_oku(d)]
         bolmeleri_dogrula(self.klipler)
         self.sha = {d.stem: hashlib.sha256(d.read_bytes()).hexdigest() for d in dosyalar}
@@ -111,7 +111,7 @@ class Depo:
         return sorted(adaylar, key=lambda k: k.id)[:HIZ_KLIP]
 
     def klasor(self, bolme: str, sistem: str) -> Path:
-        return self.kok / "runs" / "asama1" / bolme / sistem
+        return self.kok / self.cikti / bolme / sistem
 
     def ayar_denetle(self, ad: str, sistem: str, kayit: dict) -> None:
         """Kayıttaki model, çözümleme ve VAD, koşucunun bu ad için kuracağıyla aynı olmalı."""
@@ -673,9 +673,9 @@ def rapor_metni(depo, secim, karar, metinler, olcumler, asilan, maliyetler, olcu
 RAPOR_DOSYALARI = ("asama1.md", "karar.json", "grafik.png")
 
 
-def raporlari_eskit(kok: Path) -> None:
+def raporlari_eskit(kok: Path, dosyalar=RAPOR_DOSYALARI) -> None:
     """Karar üretilemediyse önceki raporlar güncel sanılmasın diye `.eski` adını alır."""
-    for ad in RAPOR_DOSYALARI:
+    for ad in dosyalar:
         yol = kok / "reports" / ad
         if yol.exists():
             yol.replace(yol.with_name(ad + ".eski"))

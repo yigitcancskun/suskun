@@ -6,6 +6,7 @@ yalnız koşucunun tasarımda yazmayan seçimlerini ve davranışını anlatır.
 
 ```sh
 uv run python -m suskun.kosucu --bolme dev --sistem ham ham_zd0 ham_serbest_zd1 ham_serbest_zd0
+uv run python -m suskun.kosucu --bolme dev --sistem mubit_zd1 mubit_zd0
 uv run python -m suskun.kosucu --bolme hiz --sistem ham
 ```
 

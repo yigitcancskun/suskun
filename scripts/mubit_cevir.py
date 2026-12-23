@@ -1,7 +1,7 @@
 """A4: Mubit'i CTranslate2 (float16) biçimine çevirir ve 10 klipte `transformers` ile karşılaştırır.
 
 `uv sync --group donustur` gerekir. `transformers` CPU'da float32 koşar; iki tarafta da
-dil tr, ışın 5, zaman damgasız ve susma yasağı kapalıdır.
+`mubit_zd0` ayarı: dil tr, ışın 1, zaman damgasız ve susma yasağı kapalı.
 """
 
 import subprocess
@@ -44,7 +44,7 @@ def main() -> None:
     from faster_whisper import WhisperModel
     from transformers import WhisperForConditionalGeneration, WhisperProcessor
 
-    sistem = kosucu.sistem_coz("mubit", sistemler, None)
+    sistem = kosucu.sistem_coz("mubit_zd0", sistemler, None)
     model = WhisperModel(str(ct2), device="cuda", compute_type="float16")
     ct2_metin = [kosucu.klip_coz(model, ses, sistem)[0] for ses in sesler]
     del model
@@ -57,7 +57,7 @@ def main() -> None:
         girdi = islemci(ses, sampling_rate=16000, return_tensors="pt").input_features
         with torch.no_grad():
             cikti = hf_model.generate(
-                girdi, language="tr", task="transcribe", num_beams=5, return_timestamps=False
+                girdi, language="tr", task="transcribe", num_beams=1, return_timestamps=False
             )
         hf_metin.append(islemci.batch_decode(cikti, skip_special_tokens=True)[0].strip())
 

@@ -190,7 +190,18 @@ def test_sistem_adlari():
     assert coz("silero_ayarli")["vad"] == coz("silero_e70_k250")["vad"]
     assert coz("silero_e50_k0")["vad"] == coz("silero")["vad"]
     assert coz("ten_e90_k0")["vad"]["ad"] == "ten"
-    assert coz("mubit")["model"] == "mubit"
+    assert coz("ham_serbest_zd0")["cozumleme"]["beam_size"] == 1
+    assert coz("ham_serbest_zd1")["cozumleme"]["beam_size"] == 5
+    assert coz("ham_zd0")["cozumleme"]["beam_size"] == 5
+    zd1, zd0 = coz("mubit_zd1"), coz("mubit_zd0")
+    assert zd1["model"] == zd0["model"] == "mubit"
+    assert zd1["cozumleme"] == ham["cozumleme"]
+    assert zd0["cozumleme"] == coz("ham_serbest_zd0")["cozumleme"]
+    for damgali, beklenen in ((True, zd1), (False, zd0)):
+        secilen = sistem_coz("mubit", SISTEMLER, {"mubit_zaman_damgasi": damgali})
+        assert secilen["sistem"] == "mubit" and secilen["cozumleme"] == beklenen["cozumleme"]
+    with pytest.raises(KosuHatasi, match="mubit_zaman_damgasi"):
+        sistem_coz("mubit", SISTEMLER, {"temel": "ham"})
     for ad in ("kelime", "silero_kelime", "yok_boyle"):
         with pytest.raises(KosuHatasi):
             coz(ad)

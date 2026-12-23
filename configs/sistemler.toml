@@ -42,11 +42,20 @@ without_timestamps = false
 [sabit.ham_serbest_zd0]
 suppress_blank = false
 without_timestamps = true
+beam_size = 1
 
-[sabit.mubit]
+# Mubit adayları: zd1 `ham` ile aynı ayar, zd0 model kartındaki ayar. test/hiz için `mubit`,
+# secim.toml'daki mubit_zaman_damgasi değerine göre bunlardan biridir.
+[sabit.mubit_zd1]
+model = "mubit"
+suppress_blank = true
+without_timestamps = false
+
+[sabit.mubit_zd0]
 model = "mubit"
 suppress_blank = false
 without_timestamps = true
+beam_size = 1
 
 # temel + aşağıdaki alanlar
 [yerlesik]

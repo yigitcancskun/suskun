@@ -1,4 +1,4 @@
-# Suskun: tasarım belgesi (sürüm 7, 23 Aralık 2026)
+# Suskun: tasarım belgesi (sürüm 8, 23 Aralık 2026)
 
 Bu belge neyin, neden ve nasıl ölçüleceğini anlatır; kod içermez. Kararlar ve sınırlar, ölçüm koşulmadan önce burada sabitlenir.
 
@@ -48,28 +48,33 @@ Sapma (bias) terimleri sayılmadı.
 
 ## 3. Birinci aşama: karşılaştırılan sistemler
 
-Ortak ayarlar: `faster-whisper`, float16, dil `tr`, görev `transcribe`, `beam_size=5`, `temperature=0`, `condition_on_previous_text=False`, `compression_ratio_threshold=None`, `hallucination_silence_threshold=None`. Aksi yazmıyorsa `no_speech_threshold=None` ve `log_prob_threshold=None`.
+Ortak ayarlar: `faster-whisper`, float16, dil `tr`, görev `transcribe`, `beam_size=5`, `temperature=0`, `condition_on_previous_text=False`, `compression_ratio_threshold=None`, `hallucination_silence_threshold=None`, `no_speech_threshold=None`, `log_prob_threshold=None`. Aşağıda aksi yazan sistemlerde yazan geçerlidir.
 
-**Susma yasağı.** Turbo'nun ayar dosyasında `begin_suppress_tokens = [220, 50257]` yazıyor. 50257 bitiş işaretidir, yani model ilk adımda "bitti" diyemez. `faster-whisper`'da bunun karşılığının `suppress_blank` olduğunu düşünüyoruz; bu eşleme bizim çıkarımımızdır ve Parça A'da doğrulanacak. Zaman damgası açıkken ilk üretilen simge damga olduğu için yasağın etkisi farklı olabilir. Bu yüzden dört ayar (`suppress_blank` açık/kapalı × zaman damgası açık/kapalı) `dev` üzerinde ölçülür.
+**Susma yasağı.** Bir model doğru cevabı bilse bile çözümleme ayarı susmasını engelleyebilir. İki ayrı engel var:
+
+1. **`suppress_blank=True`.** Turbo'nun ayar dosyasındaki `begin_suppress_tokens = [220, 50257]` değerinin karşılığıdır. 50257 bitiş işaretidir, yani model ilk adımda "bitti" diyemez.
+2. **Işın araması (`beam_size` > 1) ve uzunluk cezası.** CTranslate2 her varsayımın puanını uzunluğuna böler ve Whisper'da bitiş işaretini uzunluğa saymaz. Zaman damgası kapalıyken boş yanıtın uzunluğu 0 olur, puanı eksi sonsuza gider ve hiçbir zaman seçilmez. Bu bir eğilim değil, kesin bir yasaktır.
+
+Zaman damgası açıkken boş yanıt en az bir damga içerdiği için iki engel de kesin değildir. Damga kapalıyken susabilmek için `suppress_blank=False` ile `beam_size=1` birlikte gerekir. 5 konuşmasız klipteki deneme bununla uyuşuyor: Mubit, damga kapalıyken yalnızca bu ayarda ya da `suppress_blank=False` ve `length_penalty=0` ile sustu; damga açıkken hep sustu. Turbo hiçbir ayarda susmadı.
 
 | Kod | Sistem | Fark |
 |---|---|---|
 | `ham` | Turbo, kütüphane varsayılanı | `suppress_blank=True`, zaman damgası açık |
-| `ham_serbest` | Turbo, susmasına izin verilmiş | `suppress_blank=False`; zaman damgası `dev`'de seçilir |
+| `ham_serbest` | Turbo, susmasına izin verilmiş | `suppress_blank=False`; iki adaydan biri `dev`'de seçilir: damga açık + `beam_size=5` veya damga kapalı + `beam_size=1` |
 | `yerlesik` | Yerleşik sessizlik filtresi | `temel` + `no_speech_threshold=0.6`, `log_prob_threshold=-1.0` |
 | `silero` | Silero VAD, varsayılan | `temel` + eşik 0,5; en az konuşma 0 ms |
 | `silero_ayarli` | Silero VAD, en iyi ayar | `temel` + `dev`'de seçilen ayar |
 | `ten_ayarli` | TEN VAD, en iyi ayar | `temel` + `dev`'de seçilen ayar |
 | `kelime` | Kelime filtresi | `temel` çıktısından bilinen kalıpları siler; GPU gerekmez |
 | `silero_kelime` | VAD + kelime filtresi | `silero_ayarli` çıktısına aynı filtre |
-| `mubit` | Mubit AntiHallucination | Kendi önerdiği ayar: `suppress_blank=False`, zaman damgası kapalı |
+| `mubit` | Mubit AntiHallucination | İki adaydan biri `dev`'de seçilir: `ham` ile aynı ayar veya kartındaki ayar (damga kapalı, `suppress_blank=False`, `beam_size=1`) |
 
 - **`temel`** normalde `ham`dır. `ham_serbest`, `dev`'de K'si daha düşükse ve `ham`a göre güvenlik sınırlarını (bölüm 5) aşmıyorsa onun yerine geçer. Bütün kazançlar buna göre hesaplanır; böylece ayardan gelen kazanç eğitime yazılmaz.
 - **VAD ayar ızgarası:** eşik {0,5; 0,7; 0,9} × en az konuşma süresi {0; 250 ms}. Sabitler: en az sessizlik 2000 ms, kenar payı 400 ms. İki VAD aynı aralık birleştirme ve kesme yolunu kullanır.
 - **Hız ve bellek ayrı koşuda ölçülür** (`--bolme hiz`): `konusma` testinin kimliğe göre ilk 105 klibi, ilk 5'i ısınma. Doğruluk koşuları kart meşgulken yapılabilir ve yarıda kalıp sürebilir; hız koşusu yapamaz. Koşucu, model yüklenmeden önce 5 saniye boyunca karta bakar. Toplam kullanım 2000 MiB'yi veya ortalama yük %10'u aşıyorsa ölçmeyi reddeder. (Geliştirme bilgisayarında kart boşken masaüstü yaklaşık 1330 MiB kullanıyor.) Hız koşusu sürerken kartı kullanan başka iş başlatılmaz.
 - `kelime` ve `silero_kelime` GPU'da koşulmaz; `rapor` bunları hesaplar ve hız ile bellek için dayandıkları sistemin değerini gösterir.
 - **TEN VAD** yalnızca ölçülür, ürüne konmaz. Lisansı Apache 2.0'a ek koşul getiriyor: Agora'nın ürünleriyle rekabet eden kullanım yasak. Windows'ta Python desteği belgelerinde çelişkili. İki kurulum yolu (git ile kurulum, hazır DLL) da çalışmazsa rapora "ölçülemedi" yazılır ve iş beklemez.
-- **Mubit** Apache 2.0. Kartında veri kümesi olarak FLEURS yazıyor ve hangi bölümün kullanıldığı belirtilmiyor; bu yüzden FLEURS üzerindeki WER'i iyimser olabilir. Rapora not düşülür.
+- **Mubit** en güçlü rakip olabilir, bu yüzden VAD'lar gibi ona da `dev`'de ayar seçme hakkı verilir. İlk aday kullanıcının kütüphaneyi olduğu gibi kullandığı durumu, ikincisi modeli yayımlayanın önerisini temsil eder. Lisansı Apache 2.0. Kartında veri kümesi olarak FLEURS yazıyor ve hangi bölümün kullanıldığı belirtilmiyor; bu yüzden FLEURS üzerindeki WER'i iyimser olabilir. Rapora not düşülür.
 - **Melati alınmadı.** Lisansı ticari kullanıma kapalı ve temeli Large V3, yani bizim için alternatif değil. Yayımlanmış sonuçları 2. aşamada kaynak olarak kullanılır.
 - **Hallucination Space Projection** 1. aşamada yok.
 
@@ -278,7 +283,8 @@ Tutarlılık kuralları (`sozlesme.py` denetler):
 
 | Koşu | Ad |
 |---|---|
-| Dört ham ayar (`dev`) | `ham` (yasak açık, damga açık), `ham_zd0` (yasak açık, damga kapalı), `ham_serbest_zd1`, `ham_serbest_zd0` |
+| Ham ayarlar (`dev`) | `ham`; `ham_serbest_zd1` (damga açık, beam 5); `ham_serbest_zd0` (damga kapalı, beam 1); `ham_zd0` (yasak açık, damga kapalı, beam 5; yalnız tanı için, seçime girmez) |
+| Mubit ayarları (`dev`) | `mubit_zd1` (`ham` ile aynı ayar), `mubit_zd0` (damga kapalı, `suppress_blank=False`, beam 1) |
 | VAD ızgarası (`dev`) | `silero_e70_k250`, `ten_e50_k0` gibi: eşik × 100, en az konuşma ms |
 | `test` ve `hiz` | `ham`, `ham_serbest`, `yerlesik`, `silero`, `silero_ayarli`, `ten_ayarli`, `mubit` |
 
@@ -287,7 +293,8 @@ Tutarlılık kuralları (`sozlesme.py` denetler):
 | Anahtar | Tür | Ne zaman yazılır |
 |---|---|---|
 | `temel` | `ham` veya `ham_serbest` | İlk `rapor secim` çağrısında |
-| `ham_serbest_zaman_damgasi` | doğru/yanlış | İlk çağrıda |
+| `ham_serbest_zaman_damgasi` | doğru/yanlış | İlk çağrıda. Doğruysa `ham_serbest_zd1`, yanlışsa `ham_serbest_zd0` ayarının tamamı kullanılır |
+| `mubit_zaman_damgasi` | doğru/yanlış | İkinci çağrıda. Doğruysa `mubit_zd1`, yanlışsa `mubit_zd0` ayarının tamamı kullanılır |
 | `silero_ayarli.esik`, `silero_ayarli.en_az_konusma_ms` | sayı, tam sayı | İkinci çağrıda |
 | `ten_ayarli.esik`, `ten_ayarli.en_az_konusma_ms` | sayı, tam sayı | İkinci çağrıda; TEN ölçülemediyse bölüm yazılmaz |
 
@@ -321,7 +328,6 @@ Sıra: A1 → (A2, A3, A4, A5) ile (B1–B4) aynı anda → gözden geçirme →
 
 **Belirsiz noktalar (dayanağıyla rapor edilir):**
 - Windows'ta cuBLAS ve cuDNN'in nasıl bulunacağı. `nvidia-*` paketlerinin Windows sürümü var, ama `faster-whisper` belgesi pip yolunu yalnız Linux için yazıyor.
-- `suppress_blank` ile zaman damgasının birlikte gerçek etkisi.
 - Windows GPU belleğini süreç başına bildirmiyor (A1'de ölçüldü). Bu yüzden koşu öncesi toplam ve tepe toplam ayrı yazılır.
 
 ### Parça B: sentetik sesler, ölçüm ve karar
@@ -331,7 +337,7 @@ Sıra: A1 → (A2, A3, A4, A5) ile (B1–B4) aynı anda → gözden geçirme →
 | **B1. Sentez** | `python -m suskun.sentez`: `sessizlik`, `sentetik_gurultu`, `kuyruk`, `kisik`. Girdi: klip listeleri. | Sayılar bölüm 4'le aynı, aynı tohum aynı baytları üretir. |
 | **B2. Metin** | Normalleştirme ve kelime filtresi. | Aşağıdaki örnekler geçer. |
 | **B3. Ölçüm ve karar** | Bölüm 5'teki ölçüler, aralıklar, karar kuralı. | Karar tablosunun dört sonucu ve sınır değerleri test edilir. |
-| **B4. Rapor** | `python -m suskun.rapor secim` → `configs/secim.toml`. İlk çağrı ham koşulardan `temel`i, ikinci çağrı ızgaradan VAD ayarlarını seçer. `python -m suskun.rapor karar` → `reports/asama1.md`, `karar.json`, `grafik.png`. | Elle yazılmış küçük örnek koşudan uçtan uca rapor çıkar. |
+| **B4. Rapor** | `python -m suskun.rapor secim` → `configs/secim.toml`. İlk çağrı ham koşulardan `temel`i, ikinci çağrı VAD ve Mubit ayarlarını seçer. `python -m suskun.rapor karar` → `reports/asama1.md`, `karar.json`, `grafik.png`. | Elle yazılmış küçük örnek koşudan uçtan uca rapor çıkar. |
 
 B, A2 ve A3'ü beklemez; `tests/ornek/` altında kendi yazdığı küçük klip listesi ve çıktılarla çalışır.
 
@@ -347,7 +353,7 @@ B, A2 ve A3'ü beklemez; `tests/ornek/` altında kendi yazdığı küçük klip 
 
 **Kelime filtresi:** İki veya daha çok kelimelik kalıp, metinde tam kelime dizisi olarak geçiyorsa silinir, metnin kalanı durur. Tek kelimelik kalıp ("altyazı", "teşekkürler", "müzik") yalnızca bölütün tamamı o kelimeyse silinir; yoksa filtre "müzik dinliyorum" cümlesini bozar ve haksız yere güvensiz çıkar. Liste iki kaynaktan oluşur: `configs/kaliplar.txt` (Ek A'daki kalıplar ve Scicom `lexicon` içindeki 24 Türkçe satırın elle temizlenmiş hali) ve `temel`in `dev`'deki konuşmasız kliplerde en az 3 kez ürettiği tam çıktılar. Böylece filtre zayıf bir rakip olarak kurulmaz.
 
-**Ayar seçimi:** Güvenli ayarlar içinde `dev`'deki K'si en düşük olan seçilir. Eşitlikte düşük eşik, sonra kısa süre kazanır. Hiçbiri güvenli değilse K'si en düşük olan seçilir ve rapora yazılır. Yedek motor kullanılırsa `kalip` `dev`'de bulunmaz; seçim kalan sınırlarla yapılır.
+**Ayar seçimi:** Güvenli ayarlar içinde `dev`'deki K'si en düşük olan seçilir. Eşitlikte VAD'da düşük eşik, sonra kısa süre; ham ayarlarda ve Mubit'te damga açık olan kazanır. Hiçbiri güvenli değilse K'si en düşük olan seçilir ve rapora yazılır. Yedek motor kullanılırsa `kalip` `dev`'de bulunmaz; seçim kalan sınırlarla yapılır.
 
 **Yazılacak testler:**
 - Wilson üst sınırı: 0/100 → 0,0370; 50/100 → 0,5962; 11/400 → 0,0486; 12/400 → 0,0517.
@@ -363,7 +369,7 @@ B, A2 ve A3'ü beklemez; `tests/ornek/` altında kendi yazdığı küçük klip 
 - `kisik` klipte ölçülen sinyal-gürültü oranı 5 ± 0,5 dB'dir.
 
 ### Parça C: ölçümün koşulması (iki parça gözden geçirildikten sonra)
-1. `dev`: ham ayarlar → `rapor secim` (`temel`) → VAD ızgaraları → `rapor secim` (VAD ayarları). `secim.toml` ve `karar.toml` commit'lenir.
+1. `dev`: ham ayarlar → `rapor secim` (`temel`) → VAD ızgaraları ve iki Mubit ayarı → `rapor secim` (VAD ve Mubit ayarları). `secim.toml` ve `karar.toml` commit'lenir.
 2. `test` koşuları, her sistem bir kez. Ardından kart boşken `hiz` koşuları, sırayla → `rapor karar`.
 3. Rapordaki sayılar, ölçümü koşandan başka biri tarafından gözden geçirilir.
 
@@ -381,7 +387,7 @@ B, A2 ve A3'ü beklemez; `tests/ornek/` altında kendi yazdığı küçük klip 
 - **Düzen:** 2 × 2 deney, her hücrede 3 tohum. Etken 1: 3 dikkat başlığı / LoRA dikkat+MLP (r=64). Etken 2: söylenen kalıplar olmadan / kalıplarla.
 - **Karışım:** Yaklaşık yarısı konuşmasız ses, yarısı Türkçe konuşma. Kalıpsız kolda da normal konuşma bulunur; bu yüzden Calm-Whisper'ın birebir tekrarı değildir. Kısık konuşma da eklenir.
 - **Veri:** FSD50K `dev` (CC0 ve CC BY satırları, kıyas kimlikleri dışarıda), FLEURS `train` (2.526 cümle). Common Voice artık yalnız Mozilla Data Collective'de; lisansı ve erişimi doğrulanmadı. Kalıp verisi OmniVoice'tan farklı bir kaynaktan gelir (adaylar: MIT lisanslı Chatterbox, YODAS); böylece model, test motorunun ses izini ezberleyerek başarılı görünemez.
-- **Hedef dizisi:** Kayıp yalnız metin ve bitiş simgesinde hesaplanır. Susma, zaman damgalı ve damgasız kullanımda ayrı ayrı öğretilip ölçülür. Yayımlanan ayar dosyasında susma yasağı kaldırılır.
+- **Hedef dizisi:** Kayıp yalnız metin ve bitiş simgesinde hesaplanır. Susma iki kullanımda ayrı ayrı öğretilip ölçülür: damga açık + beam 5 ve damga kapalı + beam 1. Damga kapalı + beam 5 ölçülmez, çünkü CTranslate2 orada hiçbir modelin susmasına izin vermez (bölüm 3). Yayımlanan ayar dosyasında `begin_suppress_tokens` boşaltılır; model kartı, damgasız ışın aramasında `length_penalty=0` gerektiğini açıkça yazar.
 - **Başarı:** `temel`e göre K en az %70 azalır, bölüm 5'teki güvenlik sınırları aşılmaz ve K, en iyi güvenli rakipten düşüktür (eşleştirilmiş farkın %95 aralığı sıfırı içermez).
 - **Açık risk:** Kaynak makalede en az uyduran ayar İngilizce WER'i %3,5'ten %4,1'e çıkarmış. Bizim sınırımız 0,5 puan, yani iki hedef birbirini zorlayabilir. Aynı makalede hiçbir eğitilmiş model, çok dilli FLEURS'te temel modelin karakter hata oranını koruyamamış (en iyisi 0,381, temel 0,305).
 - **İlk iş:** 8 GB kartta gerçek bellek kullanımını ölçen kısa bir deneme.
@@ -411,3 +417,4 @@ Liste kapalıdır. `dev` çıktılarında görülen başka ses adları, `test` k
 - [Mubit AntiHallucination](https://huggingface.co/MubitLabs/Mubit-Whisper-Large-v3-Turbo-AntiHallucination)
 - [TEN VAD lisansı](https://github.com/TEN-framework/ten-vad/blob/main/LICENSE)
 - [faster-whisper](https://github.com/SYSTRAN/faster-whisper)
+- CTranslate2: [puanın uzunluğa bölünmesi](https://github.com/OpenNMT/CTranslate2/blob/master/src/decoding.cc), [bitiş işaretinin sayılmaması](https://github.com/OpenNMT/CTranslate2/blob/master/src/models/whisper.cc)

@@ -108,6 +108,8 @@ def sistem_coz(ad: str, sistemler: dict, secim: dict | None) -> dict:
         model, cozumleme = sabit(ad)
     elif ad == "ham_serbest":
         model, cozumleme = serbest()
+    elif ad == "mubit":
+        model, cozumleme = sabit("mubit_zd1" if sec("mubit_zaman_damgasi") else "mubit_zd0")
     elif ad == "yerlesik":
         model, cozumleme = temel()
         cozumleme = cozumleme | sistemler["yerlesik"]

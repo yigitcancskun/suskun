@@ -48,6 +48,8 @@ Bir ses kaydını yazıya dökmek için:
 uv run python -m suskun.yaz kayit.mp3
 ```
 
+Çıktıyı dosyaya yazacaksanız Git Bash kullanın; Windows PowerShell'de Türkçe harfler bozulabilir.
+
 Örnek çıktı (bir konuşma kaydından):
 
 ```text
@@ -61,9 +63,10 @@ Konuşma bulunamazsa metin yazılmaz, yalnızca "Konuşma bulunamadı, metin yaz
 - 30 saniyeden uzun kayıtlar ve fısıltı ölçülmedi.
 - Öksürük, nefes, gülme gibi sesler içeren 150 kaydın 23'ünde Suskun yine bir şey yazdı (düz Whisper 149'unda). Çoğu "Ha ha ha" gibi ses yazımı, ama biri uydurma bir cümle: bir iç çekiş kaydına "Allah'a emanet olun." yazdı.
 - Konuşmayı daha doğru yazmaz. Silero + düz Whisper'a göre kelime hatası farkı +0,24 puan, %95 aralık −0,29 ile +0,90 arasında; biraz daha kötü olması dışlanmış değil.
+- Ortalama, tek tek kayıtlardaki kaybı gizler: 500 konuşma kaydının 4'ünde Suskun kelimelerin yarısından azını doğru yazdı (düz Whisper'da da 4).
 - İnsanların gerçekten "abone olmayı unutmayın" dediği kayıtlarda ölçülmedi. Yalnızca yapay seslerle bir ön deneme var ([reports/ek1.md](reports/ek1.md)).
 - Mubit'in hangi konuşmasız seslerle eğitildiği açıklanmadı. Test sesleriyle örtüşüyorsa sonuç olduğundan iyi görünür.
-- Müzik ve gürültü kayıtlarının ses düzeyi eşitlendi. Klipler dinlenmedi; konuşma içermedikleri etiketlerine dayanır.
+- Müzik ve gürültü kayıtlarının ses düzeyi eşitlendi. Klipler dinlenmedi; konuşma içermedikleri etiketlerine dayanır. Komut kaydınızın ses düzeyini değiştirmez; eşitlenmemiş kayıtlarda oran farklı olabilir.
 
 ## Ölçümü yeniden üretmek
 
@@ -106,4 +109,4 @@ Demo sayfası `uv run python -m suskun.demo` ile üretilir. Sayfa ve sesler depo
 
 ## In English
 
-Whisper writes sentences even when nobody is speaking. Suskun is not a new model: it runs the off-the-shelf Silero voice activity detector together with Mubit, a Whisper model trained to hallucinate less. On 600 music and noise recordings, plain Whisper wrote text in 583, Suskun in 1. It has been measured only on short clips, and only for Turkish.
+Whisper writes sentences even when nobody is speaking. Suskun is not a new model: it runs the off-the-shelf Silero voice activity detector together with Mubit, a Whisper model trained to hallucinate less. On 600 music and noise recordings, plain Whisper wrote text in 583, Suskun in 1, not counting outputs that only name a sound, such as "MÜZİK" (600 and 2 if counted). It has been measured only on short clips, and only for Turkish.

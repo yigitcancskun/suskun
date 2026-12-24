@@ -12,7 +12,7 @@
 
 <p align="center"><img src="assets/readme/ana.gif" width="840" alt="Gece yarısı bir kayıt stüdyosunun kesiti. Soldaki odada mikrofon açık ama sandalye boş. Aynı gürültü dalgası iki yoldan gidiyor: üst katta düz Whisper &quot;İzlediğiniz için teşekkür ederim.&quot; yazıyor, alt katta Silero ve Mubit'ten oluşan Suskun'un kâğıdı boş kalıyor."></p>
 
-Aşağıda kimsenin konuşmadığı tek bir gürültü kaydını izliyoruz. Düz Whisper bu kayda "İzlediğiniz için teşekkür ederim." yazdı, Suskun hiçbir şey yazmadı; çizimler temsilîdir, iki çıktı ise ölçümde alınanlardır.
+Bu sayfada tek bir gürültü kaydını izliyoruz (`noise_180694`); etiketine göre içinde konuşma yok. Düz Whisper bu kayda "İzlediğiniz için teşekkür ederim." yazdı, Suskun hiçbir şey yazmadı; çizimler temsilîdir, iki çıktı ise ölçümde alınanlardır.
 
 Whisper, kimse konuşmazken de cümle yazar. Örneğin bir gürültü kaydına "Altyazı M.K." ya da "İzlediğiniz için teşekkür ederim" yazabilir; bu cümleleri kimse söylememiştir.
 
@@ -34,7 +34,7 @@ Silero'nun geçirdiği parçayı, uydurmayı azaltmak için eğitilmiş hazır b
 
 <p align="center"><img src="assets/readme/konusma.gif" width="840" alt="Gün ağarırken biri mikrofona konuşuyor. Silero kapıyı açıyor ve Mubit yazıyor: &quot;Eğer bu videoyu beğendiyseniz beğen tuşuna basmayı ve yorum yapmayı unutmayın. Daha fazla video izlemek için kanalımıza abone olabilir. İlk izleyen olmak isterseniz bildirimleri açabilir.&quot;"></p>
 
-Kayıtta konuşma varsa metin yazılır. Buradaki cümleler başka bir kayıttan, gerçek bir konuşmadan alınan çıktıdır.
+Ölçtüğümüz 500 konuşma kaydının hepsinde metin yazıldı. Buradaki cümleler başka bir kayıttan, gerçek bir konuşmadan alınan çıktıdır.
 
 ### 4. Her zaman susmaz
 
@@ -52,7 +52,7 @@ Bu 600 kayıtta geriye, bu büyüklükte bir testle ölçülebilecek bir iyileş
 
 ## Sonuç
 
-<p align="center"><img src="assets/readme/pencereler.gif" width="840" alt="Gece şehrinde her birinde 600 pencere olan üç kule. Her pencere konuşma içermeyen bir kayıt, yanan ışık yazılan metin demek. Düz Whisper kulesinde 583, Silero ve düz Whisper kulesinde 17, Suskun kulesinde 1 pencere yanıyor."></p>
+<p align="center"><img src="assets/readme/pencereler.gif" width="840" alt="Gece şehrinde her birinde 600 pencere olan üç kule. Her pencere konuşma içermeyen bir kayıt, yanan ışık yazılan metin demek; yalnızca ses adı yazılan kayıtlar karanlık sayıldı. Düz Whisper kulesinde 583, Silero ve düz Whisper kulesinde 17, Suskun kulesinde 1 pencere yanıyor."></p>
 
 | | Konuşma yokken metin yazdığı kayıt (600 müzik ve gürültü kaydı) | Kelime hatası (500 konuşma kaydı) |
 |---|---:|---:|

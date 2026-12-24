@@ -10,7 +10,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/yigitcancskun/suskun?style=flat-square" alt="License" /></a>
 </p>
 
-<!-- sahne: ana -->
+<p align="center"><img src="assets/readme/ana.gif" width="840" alt="Gece yarısı bir kayıt stüdyosunun kesiti. Soldaki odada mikrofon açık ama sandalye boş. Aynı gürültü dalgası iki yoldan gidiyor: üst katta düz Whisper &quot;İzlediğiniz için teşekkür ederim.&quot; yazıyor, alt katta Silero ve Mubit'ten oluşan Suskun'un kâğıdı boş kalıyor."></p>
+
 Aşağıda kimsenin konuşmadığı tek bir gürültü kaydını izliyoruz. Düz Whisper bu kayda "İzlediğiniz için teşekkür ederim." yazdı, Suskun hiçbir şey yazmadı; çizimler temsilîdir, iki çıktı ise ölçümde alınanlardır.
 
 Whisper, kimse konuşmazken de cümle yazar. Örneğin bir gürültü kaydına "Altyazı M.K." ya da "İzlediğiniz için teşekkür ederim" yazabilir; bu cümleleri kimse söylememiştir.
@@ -19,22 +20,26 @@ Whisper, kimse konuşmazken de cümle yazar. Örneğin bir gürültü kaydına "
 
 ### 1. Konuşma var mı?
 
-<!-- sahne: silero -->
+<p align="center"><img src="assets/readme/silero.gif" width="840" alt="Kapıcı Silero, yürüyen banttan gelen müzik ve gürültü kasetlerini kulaklığıyla dinliyor. Konuşma bulamadığı dört kaset kenardaki kasaya düşüyor, kapı kapalı, arkadaki model karanlıkta kalıyor. Beşinci kasette kapı açılıyor ve odanın ışığı yanıyor."></p>
+
 Kayıt önce Silero'ya uğrar; Silero konuşma bulamazsa yazıya dökme modeli hiç çalışmaz. Bizim gürültü kaydımız ise bu kapıdan geçen az sayıdaki kayıttan biridir: Silero onun bir bölümünü konuşma sandı.
 
 ### 2. Geçen sesi Mubit yazar
 
-<!-- sahne: mubit -->
+<p align="center"><img src="assets/readme/mubit.gif" width="840" alt="Silero'nun geçirdiği aynı gürültü kaydını iki daktilocu dinliyor. Soldaki düz Whisper &quot;İzlediğiniz için teşekkür ederim.&quot; yazıyor. Sağdaki Mubit hiçbir şey yazmıyor, çayını içiyor."></p>
+
 Silero'nun geçirdiği parçayı, uydurmayı azaltmak için eğitilmiş hazır bir Whisper modeli olan Mubit dinler. Aynı parçaya düz Whisper bir teşekkür cümlesi yazdı; Mubit boş bıraktı.
 
 ### 3. Biri gerçekten konuşunca
 
-<!-- sahne: konusma -->
+<p align="center"><img src="assets/readme/konusma.gif" width="840" alt="Gün ağarırken biri mikrofona konuşuyor. Silero kapıyı açıyor ve Mubit yazıyor: &quot;Eğer bu videoyu beğendiyseniz beğen tuşuna basmayı ve yorum yapmayı unutmayın. Daha fazla video izlemek için kanalımıza abone olabilir. İlk izleyen olmak isterseniz bildirimleri açabilir.&quot;"></p>
+
 Kayıtta konuşma varsa metin yazılır. Buradaki cümleler başka bir kayıttan, gerçek bir konuşmadan alınan çıktıdır.
 
 ### 4. Her zaman susmaz
 
-<!-- sahne: ic-cekis -->
+<p align="center"><img src="assets/readme/ic-cekis.gif" width="840" alt="Sabah biri mikrofonun önünde iç çekiyor. Ses Silero'nun kapısından geçiyor ve Suskun &quot;Allah'a emanet olun.&quot; yazıyor. Altta &quot;Bunu kimse söylemedi.&quot; yazısı beliriyor."></p>
+
 Öksürük, nefes, gülme gibi seslerde Suskun hâlâ yanılabiliyor. Bir iç çekiş kaydına, kimsenin söylemediği "Allah'a emanet olun." cümlesini yazdı.
 
 ## Ne yapmak istedik, ne bulduk
@@ -46,6 +51,8 @@ Silero, kayıtta konuşma olup olmadığına bakar. Mubit, uydurmayı azaltmak i
 Bu 600 kayıtta geriye, bu büyüklükte bir testle ölçülebilecek bir iyileşme kalmadı. Bu yüzden model eğitmedik ve projeyi burada bitirdik. Eğitim denenmedi; bu sonuç eğitimin ne kazandıracağını göstermez. Suskun, öksürük ve gülme gibi seslerde ise hâlâ metin yazıyor ([Sınırlar](#sınırlar)).
 
 ## Sonuç
+
+<p align="center"><img src="assets/readme/pencereler.gif" width="840" alt="Gece şehrinde her birinde 600 pencere olan üç kule. Her pencere konuşma içermeyen bir kayıt, yanan ışık yazılan metin demek. Düz Whisper kulesinde 583, Silero ve düz Whisper kulesinde 17, Suskun kulesinde 1 pencere yanıyor."></p>
 
 | | Konuşma yokken metin yazdığı kayıt (600 müzik ve gürültü kaydı) | Kelime hatası (500 konuşma kaydı) |
 |---|---:|---:|

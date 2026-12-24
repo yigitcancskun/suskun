@@ -2,6 +2,10 @@
 
 `araliklar`, faster-whisper 1.2.1 `get_speech_timestamps` mantığının (en uzun konuşma
 sınırı olmadan) olasılık dizisi alan halidir; testler ikisinin aynı sonucu verdiğini sınar.
+
+`araliklar` şu MIT lisanslı kodlardan uyarlanmıştır; izin metni LICENSE dosyasındakiyle aynıdır:
+Copyright (c) 2023 SYSTRAN (faster-whisper)
+Copyright (c) 2020-present Silero Team (silero-vad)
 """
 
 import ctypes

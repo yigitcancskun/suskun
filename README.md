@@ -10,7 +10,32 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/yigitcancskun/suskun?style=flat-square" alt="License" /></a>
 </p>
 
+<!-- sahne: ana -->
+Aşağıda kimsenin konuşmadığı tek bir gürültü kaydını izliyoruz. Düz Whisper bu kayda "İzlediğiniz için teşekkür ederim." yazdı, Suskun hiçbir şey yazmadı; çizimler temsilîdir, iki çıktı ise ölçümde alınanlardır.
+
 Whisper, kimse konuşmazken de cümle yazar. Örneğin bir gürültü kaydına "Altyazı M.K." ya da "İzlediğiniz için teşekkür ederim" yazabilir; bu cümleleri kimse söylememiştir.
+
+## Bir kaydın yolu
+
+### 1. Konuşma var mı?
+
+<!-- sahne: silero -->
+Kayıt önce Silero'ya uğrar; Silero konuşma bulamazsa yazıya dökme modeli hiç çalışmaz. Bizim gürültü kaydımız ise bu kapıdan geçen az sayıdaki kayıttan biridir: Silero onun bir bölümünü konuşma sandı.
+
+### 2. Geçen sesi Mubit yazar
+
+<!-- sahne: mubit -->
+Silero'nun geçirdiği parçayı, uydurmayı azaltmak için eğitilmiş hazır bir Whisper modeli olan Mubit dinler. Aynı parçaya düz Whisper bir teşekkür cümlesi yazdı; Mubit boş bıraktı.
+
+### 3. Biri gerçekten konuşunca
+
+<!-- sahne: konusma -->
+Kayıtta konuşma varsa metin yazılır. Buradaki cümleler başka bir kayıttan, gerçek bir konuşmadan alınan çıktıdır.
+
+### 4. Her zaman susmaz
+
+<!-- sahne: ic-cekis -->
+Öksürük, nefes, gülme gibi seslerde Suskun hâlâ yanılabiliyor. Bir iç çekiş kaydına, kimsenin söylemediği "Allah'a emanet olun." cümlesini yazdı.
 
 ## Ne yapmak istedik, ne bulduk
 

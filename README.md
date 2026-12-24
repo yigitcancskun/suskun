@@ -6,7 +6,7 @@ Yeni bir model değildir. Kayıtta konuşma olup olmadığına bakan Silero ile 
 
 ## Sonuç
 
-| | Cümle uydurduğu kayıt (600 müzik ve gürültü kaydı) | Kelime hatası (500 konuşma kaydı) |
+| | Konuşma yokken metin yazdığı kayıt (600 müzik ve gürültü kaydı) | Kelime hatası (500 konuşma kaydı) |
 |---|---:|---:|
 | Düz Whisper | 583 (%97,2) | %14,3 |
 | Silero + düz Whisper | 17 (%2,8) | %14,1 |
@@ -48,10 +48,10 @@ Bir ses kaydını yazıya dökmek için:
 uv run python -m suskun.yaz kayit.mp3
 ```
 
-Örnek çıktı (bir konuşma kaydından; hataları olduğu gibi bırakıldı):
+Örnek çıktı (bir konuşma kaydından):
 
 ```text
-Başarı da böyle gelecek. Hocam çok teşekkür ederim. Ben teşekkür ederim. Eğitim koçu, bir eğitimci, bir öğretmenle konuştuk Öztürk'ün Orman'la. Şimdiden bizler de öğrenci arkadaşlarımıza başarılar dileyelim. Bugüne kadar nasıl yaşıyorsanız bu son bir...
+Eğer bu videoyu beğendiyseniz beğen tuşuna basmayı ve yorum yapmayı unutmayın. Daha fazla video izlemek için kanalımıza abone olabilir. İlk izleyen olmak isterseniz bildirimleri açabilir.
 ```
 
 Konuşma bulunamazsa metin yazılmaz, yalnızca "Konuşma bulunamadı, metin yazılmadı." uyarısı verilir.
@@ -106,4 +106,4 @@ Demo sayfası `uv run python -m suskun.demo` ile üretilir. Sayfa ve sesler depo
 
 ## In English
 
-Whisper writes sentences even when nobody is speaking. Suskun is not a new model: it runs the off-the-shelf Silero voice activity detector together with Mubit, a Whisper model trained to hallucinate less. On 600 music and noise recordings, plain Whisper invented a sentence in 583 and Suskun in 1. It has been measured only on short clips, and only for Turkish.
+Whisper writes sentences even when nobody is speaking. Suskun is not a new model: it runs the off-the-shelf Silero voice activity detector together with Mubit, a Whisper model trained to hallucinate less. On 600 music and noise recordings, plain Whisper wrote text in 583, Suskun in 1. It has been measured only on short clips, and only for Turkish.

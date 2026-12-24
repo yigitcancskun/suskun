@@ -1,3 +1,5 @@
+![Seksenler dizisinden bir kare: gözleri kapalı, ağzı açık sakallı bir adam ve "#SusmuşKonuştuÇünkü" etiketi](docs/kapak.png)
+
 # Suskun
 
 <p align="left">

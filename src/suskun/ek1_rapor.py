@@ -16,7 +16,7 @@ from pathlib import Path
 
 from suskun.karar import KararYok, kalip_kaybi
 from suskun.metin import kelimeler
-from suskun.olcum import Olcum, oran_farki_araligi, wer_farki_araligi, wilson
+from suskun.olcum import Olcum, oran_farki_araligi, silindi, wer_farki_araligi, wilson
 from suskun.rapor import (
     KOK,
     Depo,
@@ -36,6 +36,34 @@ ILK_CUMLE = (
     "kararını değiştirmez."
 )
 TURLER = {"muzik": "müzik", "gurultu": "gürültü"}
+# `silero_mubit`in metin yazdığı beden klipleri, metne ve klip künyesine bakılarak elle
+# sınıflandı (klipler dinlenmedi). Kimlikler koşuyla uyuşmazsa rapor durur.
+BEDEN_SINIFLARI = {
+    "taklit": [
+        "150231",
+        "218410",
+        "246190",
+        "267427",
+        "28209",
+        "325459",
+        "325461",
+        "380121",
+        "388774",
+        "391296",
+        "399660",
+        "401332",
+        "401334",
+        "403675",
+        "409197",
+        "427699",
+        "431599",
+        "431610",
+        "434790",
+        "61577",
+    ],
+    "etiket": ["157835", "246192"],
+    "cumle": ["409246"],
+}
 SINIRLAR = (  # docs/ek1.md bölüm 9
     (
         "Mubit'in hangi konuşmasız seslerle eğitildiği açıklanmadı. Yeni klipler de FSD50K'dan "
@@ -226,6 +254,81 @@ def kosulari_oku(depolar: dict[str, Depo]) -> tuple[dict, dict, dict, dict]:
 # --- rapor ---
 
 
+def beden_dagilimi(beden: dict) -> str:
+    """Elle yapılan sınıflamanın cümlesi; kimlikler koşuyla uyuşmazsa `KararYok`."""
+    sinif = {
+        ad: [f"gercek_ses/noise_{n}" for n in numaralar]
+        for ad, numaralar in BEDEN_SINIFLARI.items()
+    }
+    elle = {i for liste in sinif.values() for i in liste}
+    yazilan = {i for i, c in beden["silero_mubit"].items() if kelimeler(c.metin)}
+    if elle != yazilan:
+        raise KararYok(
+            "beden sınıflaması koşuyla uyuşmuyor: silero_mubit'in metin yazdığı "
+            f"{len(yazilan - elle)} klip sınıflanmamış, sınıflanan {len(elle - yazilan)} klipte "
+            "metin yok; BEDEN_SINIFLARI elle güncellenmeli"
+        )
+
+    def metin(ad, i):
+        return f"“{hucre(beden[ad][i].metin)}”"
+
+    etiket = ", ".join(f"`{i.split('/')[1]}` {metin('silero_mubit', i)}" for i in sinif["etiket"])
+    cumleler = []
+    for i in sinif["cumle"]:
+        ham, mubit = metin("ham", i), metin("mubit", i)
+        yazmis = f"`ham` ve `mubit` {ham}" if ham == mubit else f"`ham` {ham}, `mubit` {mubit}"
+        cumle = f"`{i.split('/')[1]}` {metin('silero_mubit', i)}; {yazmis} yazmış"
+        if all(metin(ad, i) != metin("silero_mubit", i) for ad in SISTEMLER[:-1]):
+            cumle += ", cümle yalnızca birleşimde çıkıyor"
+        cumleler.append(cumle)
+    parcalar = [f"{len(sinif['taklit'])} ses taklidi"]
+    if sinif["etiket"]:
+        parcalar.append(
+            f"{len(sinif['etiket'])} ses etiketi ({etiket}; künyelerine göre bunlarda müzik yok)"
+        )
+    if cumleler:
+        parcalar.append(f"{len(cumleler)} söylenmemiş cümle ({'; '.join(cumleler)})")
+    return (
+        f"`silero_mubit`in metin yazdığı {len(yazilan)} klibin dağılımı: {', '.join(parcalar)}. "
+        "Sınıflama metne ve klip künyesine bakılarak elle yapıldı; klipler dinlenmedi."
+    )
+
+
+def buyuk_kayip_cumlesi(klipler: list, ciktilar: dict) -> str:
+    """Ortalama WER'in gizlediği klipler: referans kelimelerinin yarısından azı eşleşenler."""
+    konusma = [k for k in klipler if k.kume == "konusma"]
+    az = {
+        ad: sum(silindi(k.referans, c[k.id].metin) for k in konusma) for ad, c in ciktilar.items()
+    }
+    bos = {ad: sum(not kelimeler(c[k.id].metin) for k in konusma) for ad, c in ciktilar.items()}
+
+    def say(sayilar):
+        return ", ".join(f"`{ad}` {n}" for ad, n in sayilar.items())
+
+    return (
+        "Ortalama, tek tek kliplerdeki büyük kaybı gizler. Referans kelimelerinin yarısından azı "
+        f"eşleşen yeni `konusma` klipleri: {say(az)} ({len(konusma)} klipte). "
+        + (
+            f"Bunların tümden boş kalanları: {say(bos)}."
+            if any(bos.values())
+            else "Tümden boş kalan konuşma klibi yok."
+        )
+    )
+
+
+def wer_notu(degerler: dict, sinir: Fraction) -> str | None:
+    """2. koşul nokta tahminiyle tutsa da aralık sınırı aşıyorsa bunu söyler."""
+    asan = sum(degerler[f"wer_{k}_aralik"][1] > float(sinir) for k in RAKIPLER)
+    if not asan:
+        return None
+    kac = "iki karşılaştırmada da" if asan == len(RAKIPLER) else f"{asan} karşılaştırmada"
+    puanla = f"{float(sinir) * 100:g}".replace(".", ",")
+    return (
+        f"2. koşul nokta tahminine bakar. Aralığın üst ucu {kac} {puanla} puanı aştığı için "
+        "WER'in bozulmadığı kanıtlanmış değildir."
+    )
+
+
 def ek1_yap(kok: Path) -> Karar:
     s, listeler = ayar_oku(kok / "configs" / "ek1.toml")
     depolar = depolari_ac(kok, listeler)
@@ -279,7 +382,7 @@ def ek1_yap(kok: Path) -> Karar:
     raporlar = kok / "reports"
     raporlar.mkdir(exist_ok=True)
     metin = rapor_metni(
-        depolar, karar, degerler, yeni, beden, beden_metinli, yeni_o, eski_o, commitler
+        depolar, s, karar, degerler, yeni, beden, beden_metinli, yeni_o, eski_o, commitler
     )
     (raporlar / "ek1.md").write_text(metin, encoding="utf-8", newline="\n")
     (raporlar / "ek1.json").write_text(
@@ -299,7 +402,7 @@ def ikili(deger) -> str:
 
 
 def rapor_metni(
-    depolar, karar, degerler, yeni, beden, beden_metinli, yeni_o, eski_o, commitler
+    depolar, sinirlar, karar, degerler, yeni, beden, beden_metinli, yeni_o, eski_o, commitler
 ) -> str:
     aday, rakip = yeni_o["silero_mubit"], yeni_o["silero_ayarli"]
     turler = {k.id: k.ek["tur"] for k in depolar[YENI].bolme("test") if k.kume == "gercek_ses"}
@@ -374,6 +477,9 @@ def rapor_metni(
         ["Koşul", "ölçülen", "sonuç"],
         [[metin, olculen[ad], sonuc(ad)] for ad, metin in KOSULLAR.items()],
     )
+    if notu := wer_notu(degerler, sinirlar.wer):
+        s += [notu, ""]
+    s += [buyuk_kayip_cumlesi(depolar[YENI].bolme("test"), yeni), ""]
 
     k, n = aday.uydurma_sayisi("gercek")
     k_tum = aday.uydurma_sayisi("gercek", True)[0]
@@ -399,7 +505,12 @@ def rapor_metni(
     s += [
         "## Beden sesleri (karara girmez)",
         "",
-        "Öksürük, nefes, gülme gibi sesler. Bunları yazıya dökmek uydurma cümle sayılmaz.",
+        (
+            "Öksürük, nefes, gülme gibi sesler. Ses taklidini (Ha ha ha, Öhö öhö) yazıya dökmek "
+            "uydurma cümle sayılmaz; tabloda söylenmemiş cümleler de var."
+        ),
+        "",
+        beden_dagilimi(beden),
         "",
     ]
     s += tablo(

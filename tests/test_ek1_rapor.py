@@ -194,8 +194,16 @@ def kosulari_kur(kok):
     kur(kok, "data", ek1_rapor.ESKI, "silero_mubit", iyi)
 
 
+def siniflar(monkeypatch, taklit=(), etiket=(), cumle=()):
+    monkeypatch.setattr(
+        ek1_rapor, "BEDEN_SINIFLARI",
+        {"taklit": list(taklit), "etiket": list(etiket), "cumle": list(cumle)},
+    )  # fmt: skip
+
+
 @pytest.fixture
-def kok(tmp_path):
+def kok(tmp_path, monkeypatch):
+    siniflar(monkeypatch)  # örnekte `silero_mubit` beden kliplerine metin yazmaz
     shutil.copytree(ORNEK / "manifest", tmp_path / "data" / "manifest")
     shutil.copytree(KOK / "configs", tmp_path / "configs")
     listeleri_yaz(tmp_path)
@@ -253,6 +261,9 @@ def test_uctan_uca(kok):
     belge_metni = (KOK / "docs" / "ek1.md").read_text(encoding="utf-8")
     cumle = next(x for x in bolum(metin, "Doğrulama").splitlines() if x.startswith("Metinlerde"))
     assert cumle in belge_metni
+    # Bütün konuşma klipleri doğru: WER notu yazılmaz, büyük kayıp yok.
+    assert "2. koşul nokta tahminine bakar" not in metin
+    assert "`silero_mubit` 0 (2 klipte). Tümden boş kalan konuşma klibi yok." in metin
     # Keşifte dört sistem var.
     assert list(veri["kesif"]) == list(ek1_rapor.SISTEMLER)
     assert [s[0] for s in satirlar(bolum(metin, "Keşif"))].count("`mubit`") == 2
@@ -290,6 +301,7 @@ def test_kosullar_tablosu_olculen_ve_sonuc(kok):
     olculen |= {f"{a}_etiketler_dahil": olculen[a] for a in ("fark", "aralik")}
     olculen |= {f"kisik_{k}": "fark +0,00 puan (keşif)" for k in ("ham", "ayarli")}
     olculen |= {f"kalip_{k}": "kayıp %0,00 (keşif)" for k in ("ham", "ayarli")}
+    assert "Aralığın üst ucu iki karşılaştırmada da 0,5 puanı aştığı" in metin
     assert satirlar(bolum(metin, "Koşullar"))[1:] == [
         [ad_metni, olculen[ad], "tutmuyor" if ad.startswith("wer") else "tutuyor"]
         for ad, ad_metni in ek1_rapor.KOSULLAR.items()
@@ -317,11 +329,85 @@ def test_bos_birakilmayan_yeni_klipler_listelenir(kok):
     assert "| `gercek_ses/y7` | gürültü | Alkış |" in bolum(metin, "Kalan hatalar")
 
 
-def test_beden_sesleri_karara_girmez(kok):
-    once = rapor_uret(kok)[1]
+def test_wer_notu_asan_karsilastirma_sayisini_yazar(kok):
+    # `silero_mubit` ile `silero_ayarli` aynı hatayı yapar: yalnız `ham`a göre aralık sınırı aşar.
+    for sistem in (AYARLI, ADAY):
+        metinler = (BOS if sistem == ADAY else UYDURAN) | {"konusma/m0": "bir iki üç dört"}
+        kur(kok, "data/ek1", ek1_rapor.YENI, sistem, metinler)
+    metin = rapor_uret(kok)[0]
+    assert "Aralığın üst ucu 1 karşılaştırmada 0,5 puanı aştığı" in metin
+
+
+def test_yarisindan_azi_eslesen_ve_bos_klipler_kayitlardan_sayilir(kok):
+    # 5 kelimede 2 eşleşme yarıdan azdır, 3 eşleşme değildir.
+    kur(kok, "data/ek1", ek1_rapor.YENI, AYARLI, UYDURAN | {"konusma/m0": "bir iki üç"})
+    kur(kok, "data/ek1", ek1_rapor.YENI, ADAY, BOS | {"konusma/m0": "bir iki", "konusma/m1": ""})
+    metin = rapor_uret(kok)[0]
+    assert (
+        "klipleri: `ham` 0, `silero_ayarli` 0, `mubit` 0, `silero_mubit` 2 (2 klipte). "
+        "Bunların tümden boş kalanları: `ham` 0, `silero_ayarli` 0, `mubit` 0, "
+        "`silero_mubit` 1."
+    ) in metin
+
+
+def beden_yaz(kok, sm):
+    """Beden klipleri `b` yerine `noise_<n>` adlıdır; `sm` yalnız `silero_mubit` metinleri."""
+    klipleri_yaz(
+        kok / "data/ek1_beden/manifest/gercek_ses.jsonl",
+        [klip("gercek_ses", f"noise_{n}", tur="gurultu", yukleyici=f"u{n}") for n in (1, 2, 3, 4)],
+    )
+    yol = kok / "configs" / "ek1.toml"
+    sha = rapor.Depo(kok, "data/ek1_beden").sha["gercek_ses"]
+    yol.write_text(
+        re.sub('("data/ek1_beden/gercek_ses") = ".*"', f'\\1 = "{sha}"',
+               yol.read_text(encoding="utf-8")),
+        encoding="utf-8",
+    )  # fmt: skip
     for sistem in ek1_rapor.SISTEMLER:
-        metinler = {f"gercek_ses/b{i}": "Abone olun." for i in range(2)}
+        metinler = {f"gercek_ses/noise_{n}": "" for n in (1, 2, 3, 4)}
+        if sistem == ADAY:
+            metinler |= {f"gercek_ses/noise_{n}": m for n, m in sm.items()}
+        elif sistem in ("ham", "mubit"):
+            metinler["gercek_ses/noise_3"] = "Awww"
         kur(kok, "data/ek1_beden", ek1_rapor.BEDEN, sistem, metinler)
+
+
+SM_BEDEN = {1: "Öhö öhö", 2: "MÜZİK", 3: "Allah'a emanet olun."}
+
+
+def test_beden_dagilimi_yazilir(kok, monkeypatch):
+    beden_yaz(kok, SM_BEDEN)
+    siniflar(monkeypatch, ["1"], ["2"], ["3"])
+    metin = bolum(rapor_uret(kok)[0], "Beden sesleri")
+    assert (
+        "metin yazdığı 3 klibin dağılımı: 1 ses taklidi, 1 ses etiketi (`noise_2` “MÜZİK”; "
+        "künyelerine göre bunlarda müzik yok), 1 söylenmemiş cümle (`noise_3` “Allah'a emanet "
+        "olun.”; `ham` ve `mubit` “Awww” yazmış, cümle yalnızca birleşimde çıkıyor). "
+        "Sınıflama metne ve klip künyesine bakılarak elle yapıldı; klipler dinlenmedi."
+    ) in metin
+    assert "tabloda söylenmemiş cümleler de var" in metin
+
+
+@pytest.mark.parametrize("sm", [SM_BEDEN | {4: "Ha ha"}, {1: "Öhö öhö", 2: "MÜZİK"}])
+def test_beden_listesi_siniflamayla_uyusmazsa_rapor_durur(kok, monkeypatch, sm):
+    beden_yaz(kok, sm)
+    siniflar(monkeypatch, ["1"], ["2"], ["3"])
+    with pytest.raises(SystemExit, match="beden sınıflaması koşuyla uyuşmuyor"):
+        ek1_rapor.main(["--kok", str(kok)])
+    assert not (kok / "reports" / "ek1.md").exists()
+
+
+def test_elle_siniflama_20_2_1_ve_yinelemesiz():
+    sayilar = {ad: len(x) for ad, x in ek1_rapor.BEDEN_SINIFLARI.items()}
+    assert sayilar == {"taklit": 20, "etiket": 2, "cumle": 1}
+    assert len({n for x in ek1_rapor.BEDEN_SINIFLARI.values() for n in x}) == 23
+
+
+def test_beden_sesleri_karara_girmez(kok, monkeypatch):
+    beden_yaz(kok, {})
+    once = rapor_uret(kok)[1]
+    beden_yaz(kok, {n: "Abone olun." for n in (1, 2, 3, 4)})
+    siniflar(monkeypatch, cumle=["1", "2", "3", "4"])
     sonra = rapor_uret(kok)[1]
     assert sonra.pop("beden_metinli_klip") != once.pop("beden_metinli_klip")
     assert sonra == once

@@ -1,8 +1,14 @@
 # Suskun
 
-Whisper, kimse konuşmazken de cümle yazar: "Altyazı M.K.", "İzlediğiniz için teşekkür ederim". Suskun, Türkçe kayıtlarda bunu büyük ölçüde önleyen bir kurulumdur.
+Whisper, kimse konuşmazken de cümle yazar. Örneğin bir gürültü kaydına "Altyazı M.K." ya da "İzlediğiniz için teşekkür ederim" yazabilir; bu cümleleri kimse söylememiştir.
 
-Yeni bir model değildir. Kayıtta konuşma olup olmadığına bakan Silero ile uydurmayı azaltmak için eğitilmiş Mubit modelini birlikte çalıştırır. Silero konuşma bulamazsa model hiç çalışmaz.
+## Ne yapmak istedik, ne bulduk
+
+Whisper'a susmayı eğitimle öğretmek için başladık. Eğitmeden önce hazır çözümleri ölçtük.
+
+Silero, kayıtta konuşma olup olmadığına bakar. Mubit, uydurmayı azaltmak için eğitilmiş bir Whisper modelidir. İkisi birlikte çalışınca, konuşma olmayan 600 kayıtta metin yazılan kayıt sayısı düz Whisper'daki 583'ten 1'e indi. Silero konuşma bulamazsa model hiç çalışmaz. Suskun bu birleşimin adıdır; Türkçe kayıtlar için bir kurulumdur, yeni bir model değildir.
+
+Bu 600 kayıtta geriye, bu büyüklükte bir testle ölçülebilecek bir iyileşme kalmadı. Bu yüzden model eğitmedik ve projeyi burada bitirdik. Eğitim denenmedi; bu sonuç eğitimin ne kazandıracağını göstermez.
 
 ## Sonuç
 
@@ -16,6 +22,15 @@ Yeni bir model değildir. Kayıtta konuşma olup olmadığına bakan Silero ile 
 Suskun için %95 aralık %0,0–%0,9. Yalnızca "MÜZİK" gibi ses adı yazılan kayıtlar sayılmadı; sayılırsa Suskun 2, düz Whisper 600. Kelime hatası olduğundan yüksek görünür, çünkü referans metinlerde sayılar yazıyla geçer ve bazı kayıtlar cümle ortasında kesilir; yalnızca satırlar arasındaki farka bakılmalıdır.
 
 Ölçümün ayrıntısı: [reports/ek1.md](reports/ek1.md).
+
+## Yolda öğrenilenler
+
+Aşağıdaki sayılar ilk ölçümdendir ([reports/asama1.md](reports/asama1.md)).
+
+- Konuşma olmayan 948 kayıtta düz Whisper 911'inde (%96,1), ayarlanmış Silero ile düz Whisper 33'ünde (%3,5), Mubit 42'sinde (%4,4) metin yazdı. Ses adı yazılan kayıtlar burada da sayılmadı.
+- Whisper'ın kendi sessizlik eşiklerini açmak sonucu değiştirmedi: yine %96,1.
+- Silero'nun ayarı önemli: Silero ile düz Whisper, hazır ayarla kayıtların %13,7'sinde, ayarlanmış haliyle %3,5'inde metin yazdı.
+- Bilinen kalıpları metinden silen kelime filtresi, düz Whisper'ın metin yazdığı kayıtları %2,6'ya indirdi, ama biri o cümleyi gerçekten söylediğinde de sildi: 150 kalıp kaydının 149'unda kalıp kayboldu. Bu kalıp kayıtları gerçek insan sesi değil, yapay sestir.
 
 ## Kullanım
 
@@ -105,8 +120,8 @@ Demo sayfası `uv run python -m suskun.demo` ile üretilir. Sayfa ve sesler depo
 - Mubit modeli Apache 2.0. Whisper Large V3 Turbo, Silero VAD, faster-whisper ve CTranslate2 MIT. NVIDIA paketleri NVIDIA'nın kendi lisansıyla gelir.
 - Ölçüm verisi: [MediaSpeech](https://www.openslr.org/108/) (Kolobov ve diğerleri, 2021) ve FLEURS (Alexis Conneau ve diğerleri, 2022), ikisi de [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Yukarıdaki örnek çıktı bir MediaSpeech kaydındandır. FSD50K'da her klibin kendi lisansı vardır.
 - Yapay sesler OmniVoice ile üretildi. Ağırlıklarının lisansı (CC BY-NC) ticari kullanıma kapalı olduğu için sesler yalnızca ölçümde kullanıldı ve paylaşılmıyor. TEN VAD da yalnız ölçümde kullanıldı.
-- Projenin lisansı henüz seçilmedi.
+- Bu depodaki kod için henüz bir lisans seçilmedi.
 
 ## In English
 
-Whisper writes sentences even when nobody is speaking. Suskun is not a new model: it runs the off-the-shelf Silero voice activity detector together with Mubit, a Whisper model trained to hallucinate less. On 600 music and noise recordings, plain Whisper wrote text in 583, Suskun in 1, not counting outputs that only name a sound, such as "MÜZİK" (600 and 2 if counted). It has been measured only on short clips, and only for Turkish.
+Whisper writes sentences even when nobody is speaking. Suskun is not a new model: it runs the off-the-shelf Silero voice activity detector together with Mubit, a Whisper model trained to hallucinate less. On 600 music and noise recordings, plain Whisper wrote text in 583, Suskun in 1, not counting outputs that only name a sound, such as "MÜZİK" (600 and 2 if counted). It has been measured only on short clips, and only for Turkish. We set out to train Whisper to stay silent but measured off-the-shelf solutions first; on these 600 recordings the remaining error was too small for this test to measure an improvement, so no model was trained and the project is finished.

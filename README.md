@@ -120,7 +120,7 @@ Demo sayfası `uv run python -m suskun.demo` ile üretilir. Sayfa ve sesler depo
 - Mubit modeli Apache 2.0. Whisper Large V3 Turbo, Silero VAD, faster-whisper ve CTranslate2 MIT. NVIDIA paketleri NVIDIA'nın kendi lisansıyla gelir.
 - Ölçüm verisi: [MediaSpeech](https://www.openslr.org/108/) (Kolobov ve diğerleri, 2021) ve FLEURS (Alexis Conneau ve diğerleri, 2022), ikisi de [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Yukarıdaki örnek çıktı bir MediaSpeech kaydındandır. FSD50K'da her klibin kendi lisansı vardır.
 - Yapay sesler OmniVoice ile üretildi. Ağırlıklarının lisansı (CC BY-NC) ticari kullanıma kapalı olduğu için sesler yalnızca ölçümde kullanıldı ve paylaşılmıyor. TEN VAD da yalnız ölçümde kullanıldı.
-- Bu depodaki kod için henüz bir lisans seçilmedi.
+- Bu depodaki kod [MIT lisansıyla](LICENSE) sunulur. Modeller, ölçüm verisi ve diğer araçlar kendi lisanslarını taşır.
 
 ## In English
 

@@ -6,9 +6,9 @@ Whisper, kimse konuşmazken de cümle yazar. Örneğin bir gürültü kaydına "
 
 Whisper'a susmayı eğitimle öğretmek için başladık. Eğitmeden önce hazır çözümleri ölçtük.
 
-Silero, kayıtta konuşma olup olmadığına bakar. Mubit, uydurmayı azaltmak için eğitilmiş bir Whisper modelidir. İkisi birlikte çalışınca, konuşma olmayan 600 kayıtta metin yazılan kayıt sayısı düz Whisper'daki 583'ten 1'e indi. Silero konuşma bulamazsa model hiç çalışmaz. Suskun bu birleşimin adıdır; Türkçe kayıtlar için bir kurulumdur, yeni bir model değildir.
+Silero, kayıtta konuşma olup olmadığına bakar. Mubit, uydurmayı azaltmak için eğitilmiş bir Whisper modelidir. İkisi birlikte çalışınca, 600 müzik ve gürültü kaydında metin yazılan kayıt sayısı düz Whisper'daki (Large V3 Turbo) 583'ten 1'e indi; yalnızca "MÜZİK" gibi ses adı yazılanlar sayılmadı. Silero konuşma bulamazsa model hiç çalışmaz. Suskun bu birleşimin adıdır; Türkçe kayıtlar için bir kurulumdur, yeni bir model değildir.
 
-Bu 600 kayıtta geriye, bu büyüklükte bir testle ölçülebilecek bir iyileşme kalmadı. Bu yüzden model eğitmedik ve projeyi burada bitirdik. Eğitim denenmedi; bu sonuç eğitimin ne kazandıracağını göstermez.
+Bu 600 kayıtta geriye, bu büyüklükte bir testle ölçülebilecek bir iyileşme kalmadı. Bu yüzden model eğitmedik ve projeyi burada bitirdik. Eğitim denenmedi; bu sonuç eğitimin ne kazandıracağını göstermez. Suskun, öksürük ve gülme gibi seslerde ise hâlâ metin yazıyor ([Sınırlar](#sınırlar)).
 
 ## Sonuç
 
@@ -28,7 +28,7 @@ Suskun için %95 aralık %0,0–%0,9. Yalnızca "MÜZİK" gibi ses adı yazılan
 Aşağıdaki sayılar ilk ölçümdendir ([reports/asama1.md](reports/asama1.md)).
 
 - Konuşma olmayan 948 kayıtta düz Whisper 911'inde (%96,1), ayarlanmış Silero ile düz Whisper 33'ünde (%3,5), Mubit 42'sinde (%4,4) metin yazdı. Ses adı yazılan kayıtlar burada da sayılmadı.
-- Whisper'ın kendi sessizlik eşiklerini açmak sonucu değiştirmedi: yine %96,1.
+- Whisper'ın kendi sessizlik eşiklerini hazır değerleriyle açmak sonucu değiştirmedi: yine %96,1. Ölçtüğümüz model (Large V3 Turbo) konuşma olmama olasılığını hep sıfıra yakın verdiği için eşik hiç aşılmadı. Bu sonuç başka Whisper modellerine genellenemez.
 - Silero'nun ayarı önemli: Silero ile düz Whisper, hazır ayarla kayıtların %13,7'sinde, ayarlanmış haliyle %3,5'inde metin yazdı.
 - Bilinen kalıpları metinden silen kelime filtresi, düz Whisper'ın metin yazdığı kayıtları %2,6'ya indirdi, ama biri o cümleyi gerçekten söylediğinde de sildi: 150 kalıp kaydının 149'unda kalıp kayboldu. Bu kalıp kayıtları gerçek insan sesi değil, yapay sestir.
 

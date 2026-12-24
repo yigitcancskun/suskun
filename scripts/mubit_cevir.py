@@ -4,6 +4,7 @@
 `mubit_zd0` ayarı: dil tr, ışın 1, zaman damgasız ve susma yasağı kapalı.
 """
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -24,13 +25,20 @@ def main() -> None:
     from huggingface_hub import snapshot_download
 
     snapshot_download(tanim["depo"], revision=tanim["commit"], local_dir=hf)
+    # Yarıda kesilen çeviri bitmiş sanılmasın diye yan klasöre yapılır, sonra adı değişir.
+    yan = ct2.with_name(ct2.name + ".yeni")
+    if yan.exists():
+        shutil.rmtree(yan)
     if not (ct2 / "model.bin").exists():
         cevirici = Path(sys.executable).with_name("ct2-transformers-converter.exe")
         subprocess.run(
-            [cevirici, "--model", hf, "--output_dir", ct2, "--quantization", "float16"]
+            [cevirici, "--model", hf, "--output_dir", yan, "--quantization", "float16"]
             + ["--copy_files", "tokenizer.json", "preprocessor_config.json"],
             check=True,
         )
+        if ct2.exists():
+            shutil.rmtree(ct2)
+        yan.rename(ct2)
 
     if not any((kok / "data" / "manifest").glob("*.jsonl")):
         print("Çeviri bitti. Ölçüm verisi olmadığı için karşılaştırma atlandı.")

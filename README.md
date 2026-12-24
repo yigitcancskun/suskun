@@ -1,5 +1,13 @@
 # Suskun
 
+<p align="left">
+  <a href="https://github.com/yigitcancskun/suskun"><img src="https://img.shields.io/badge/GitHub-yigitcancskun%2Fsuskun-181717?style=flat-square&logo=github&logoColor=white" alt="GitHub" /></a>
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/Whisper-412991?style=flat-square" alt="Whisper" />
+  <img src="https://img.shields.io/badge/Silero%20VAD-4B5563?style=flat-square" alt="Silero VAD" />
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/yigitcancskun/suskun?style=flat-square" alt="License" /></a>
+</p>
+
 Whisper, kimse konuşmazken de cümle yazar. Örneğin bir gürültü kaydına "Altyazı M.K." ya da "İzlediğiniz için teşekkür ederim" yazabilir; bu cümleleri kimse söylememiştir.
 
 ## Ne yapmak istedik, ne bulduk

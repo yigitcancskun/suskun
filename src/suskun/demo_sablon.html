@@ -6,7 +6,7 @@
 <title>Kimse konuşmuyor. Whisper yine de yazıyor.</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { background: #F1F3F2; color: #14181A; font: 400 18px/1.5 "Segoe UI", system-ui, sans-serif; }
+body { background: #F1F3F2; color: #14181A; font: 400 18px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
 main { max-width: 1128px; margin: 0 auto; padding: 48px 24px 88px; }
 h1 { font-size: 44px; font-weight: 600; line-height: 1.2; margin-bottom: 16px; }
 h2 { font-size: 26px; font-weight: 600; line-height: 1.3; }
@@ -18,9 +18,11 @@ audio { width: 100%; }
 .serit { background: #101314; min-height: 120px; padding: 16px 24px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 24px; overflow-wrap: anywhere; }
 .uydurma { color: #FFD84D; }
 .konusulan { color: #FFFFFF; }
-.tablolar { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+.tablolar { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+header p, section > p { max-width: 720px; }
+.kisa { margin-top: 56px; }
 .tablolar h3 { margin-bottom: 8px; }
-.kareler { display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; }
+.kareler { background: #101314; padding: 16px; display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; }
 .kareler i { aspect-ratio: 1; background: #5A6468; }
 .kareler i.dolu { background: #FFD84D; }
 ul { list-style: none; }
@@ -50,11 +52,11 @@ $sahneler
 <h2>Suskun nedir</h2>
 <p>Yeni bir model değil, eğitim yapılmadı. Kayıtta konuşma arayan Silero ile uydurmayı azaltmak için eğitilmiş Mubit modelini birlikte çalıştırır.</p>
 </section>
-<section>
+<section class="kisa">
 <h2>Bu sayfa neyi göstermiyor</h2>
 <p>Böyle cümlelerin söylendiği tek bir insan kaydını denedik; bundan bir oran çıkmaz. 30 saniyeden uzun kayıtları ve fısıltıyı da ölçmedik.</p>
 </section>
-<section>
+<section class="kisa">
 <h2>Kayıtların kaynakları</h2>
 <ul>
 $kaynaklar

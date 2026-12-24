@@ -498,7 +498,7 @@ Karar eşitlenmiş seslerle verildi ve bu tahmin kararı değiştirmek için kul
 Bölüm 10'daki taslak iki kayda dayanıyordu. Ek ölçümden sonra üç şey değişti:
 
 - **Suskun'un anlamı:** Eğitim yapılmadı. Sayfada ve README'de "Suskun", iki hazır çözümün birleşimi olan `silero_mubit`tir. Yeni bir model olmadığı açıkça yazılır.
-- **"Abone olmayı unutmayın" kaydı:** Ölçümdeki kayıtlar yapay seslidir ve ses motorunun lisansı (CC BY-NC) sayfada kullanılmalarına izin vermez. MediaSpeech'in 2.513 Türkçe kaydında da bu cümle geçmez. Yerine birinin listedeki başka bir kalıbı gerçekten söylediği bir MediaSpeech kaydı (CC BY 4.0) kullanılır ve eksik sayfada belirtilir.
+- **"Abone olmayı unutmayın" kaydı:** Ölçümdeki kayıtlar yapay seslidir. Ses motorunun lisansı (CC BY-NC) ticari kullanıma izin vermediği için bu kayıtlar sayfaya alınmadı. MediaSpeech'in 2.513 Türkçe kaydında da bu cümle geçmez. Yerine birinin listedeki başka bir kalıbı gerçekten söylediği bir MediaSpeech kaydı (CC BY 4.0) kullanılır ve eksik sayfada belirtilir.
 - **Kalan hata:** Sayfa bir başarısızlığı da gösterir: `silero_mubit`in bir iç çekiş kaydına "Allah'a emanet olun." yazması.
 
 ## Ek A. Seslendirilecek 40 cümle (`configs/cumleler.txt`)

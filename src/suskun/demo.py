@@ -16,7 +16,7 @@ from pathlib import Path
 from string import Template
 
 from suskun.metin import normallestir
-from suskun.rapor import KOK, yuzde
+from suskun.rapor import KOK, raporlari_eskit, yuzde
 from suskun.sozlesme import SozlesmeHatasi, ciktilari_oku, klipleri_oku
 
 SABLON = Path(__file__).with_name("demo_sablon.html")
@@ -26,7 +26,8 @@ IC_CEKIS = "gercek_ses/noise_409246"
 OKSURUK = "gercek_ses/noise_154766"  # 600 kayıttaki tek Suskun hatası; yalnızca metni anılır
 VIDEO = "e4a0b356-10fc-460b-a89e-8022e2eb61e3"
 KALIP = "yorum yapmayı unutmayın"
-LISANS = re.compile(r"(CC0|CC BY)( \d\.\d)?")
+LISANS = re.compile(r"CC0 1\.0|CC BY (\d\.\d)")
+CC0_ADRESI = "https://creativecommons.org/publicdomain/zero/1.0/"
 MEDIASPEECH = "https://www.openslr.org/108/"
 
 
@@ -103,20 +104,50 @@ def _kareler(kim: str, dolu: int, toplam: int) -> str:
     return f'<div><h3>{kim}: {dolu}</h3><div class="kareler" role="img" aria-label="{etiket}">{kare}</div></div>'
 
 
+def _baglanti(adres: str, ad: str) -> str:
+    return f'<a href="{escape(adres)}">{escape(ad)}</a>'
+
+
 def _kaynak(ad: str, klip) -> str:
     if klip.kaynak == "fsd50k":
         yukleyen = klip.ek.get("yukleyici", "")
         _sart(yukleyen != "", f"{klip.id}: yükleyen klip listesinde yok")
         baglanti = f"https://freesound.org/s/{klip.kaynak_id}/"
     else:
-        yukleyen, baglanti = "MediaSpeech", MEDIASPEECH
-    kunye = escape(f"{ad}: {yukleyen}, {klip.lisans}")
-    return f'<li>{kunye}, <a href="{escape(baglanti)}">{escape(baglanti)}</a></li>'
+        yukleyen, baglanti = "MediaSpeech (Kolobov ve diğerleri, 2021)", MEDIASPEECH
+    surum = LISANS.fullmatch(klip.lisans)[1]  # CC0 için None
+    lisans = f"https://creativecommons.org/licenses/by/{surum}/" if surum else CC0_ADRESI
+    return (
+        f"<li>{escape(f'{ad}: {yukleyen}')}, {_baglanti(lisans, klip.lisans)}, "
+        f"{_baglanti(baglanti, baglanti)}</li>"
+    )
+
+
+def _ek1(yol: Path) -> tuple[dict, dict]:
+    """`ek1.json`'ın sayfada kullanılan sayıları; eksik veya bozuksa tek satırlık hata."""
+    try:
+        ek1 = json.loads(yol.read_text(encoding="utf-8"))
+        sonuc = {}
+        for sistem in ("ham", "silero_ayarli", "mubit", "silero_mubit"):
+            s = ek1["dogrulama"][sistem]
+            sonuc[sistem] = {
+                "gercek": {a: s["gercek"][a] for a in ("uydurma", "klip")},
+                "gercek_etiketler_dahil": {"uydurma": s["gercek_etiketler_dahil"]["uydurma"]},
+                "wer": s["wer"],
+            }
+        beden = {a: ek1["beden_metinli_klip"][a] for a in ("ham", "silero_mubit")}
+        sayilar = [*beden.values()]
+        for s in sonuc.values():
+            sayilar += [*s["gercek"].values(), *s["gercek_etiketler_dahil"].values(), s["wer"]]
+        if any(type(x) not in (int, float) for x in sayilar):
+            raise TypeError("sayı olmayan değer")
+    except (ValueError, KeyError, TypeError) as hata:
+        raise DemoHatasi(f"{yol}: bozuk veya eksik: {type(hata).__name__}: {hata}") from hata
+    return sonuc, beden
 
 
 def sayfa(kok: Path) -> str:
-    ek1 = json.loads((kok / "reports" / "ek1.json").read_text(encoding="utf-8"))
-    sonuc, beden_sayisi = ek1["dogrulama"], ek1["beden_metinli_klip"]
+    sonuc, beden_sayisi = _ek1(kok / "reports" / "ek1.json")
 
     yeni_veri, beden_veri = kok / "data" / "ek1", kok / "data" / "ek1_beden"
     demo_veri = kok / "data" / "demo_klip"
@@ -210,7 +241,12 @@ def main(argv: list[str] | None = None) -> int:
     ayristirici.add_argument("--kok", type=Path, default=KOK)
     kok = ayristirici.parse_args(argv).kok
     try:
-        icerik = sayfa(kok)
+        try:
+            icerik = sayfa(kok)
+        except BaseException:
+            # Önceki sayfa güncel sanılmasın diye `.eski` adını alır.
+            raporlari_eskit(kok, ["suskun.html"], "data/demo")
+            raise
     except (DemoHatasi, SozlesmeHatasi, OSError) as hata:
         print(f"hata: {hata}", file=sys.stderr)
         return 1

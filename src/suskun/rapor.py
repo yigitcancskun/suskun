@@ -678,10 +678,10 @@ def rapor_metni(depo, secim, karar, metinler, olcumler, asilan, maliyetler, olcu
 RAPOR_DOSYALARI = ("asama1.md", "karar.json", "grafik.png")
 
 
-def raporlari_eskit(kok: Path, dosyalar=RAPOR_DOSYALARI) -> None:
+def raporlari_eskit(kok: Path, dosyalar=RAPOR_DOSYALARI, klasor="reports") -> None:
     """Karar üretilemediyse önceki raporlar güncel sanılmasın diye `.eski` adını alır."""
     for ad in dosyalar:
-        yol = kok / "reports" / ad
+        yol = kok / klasor / ad
         if yol.exists():
             yol.replace(yol.with_name(ad + ".eski"))
 

@@ -98,7 +98,10 @@ def test_sayilar_bolumu_dosyadan_ve_kosu_kaydindan_okunur(tmp_path):
     assert "<h3>Düz Whisper: 33</h3>" in sayfa and "<h3>Suskun: 1</h3>" in sayfa
     assert "bir öksürük; “Kh &lt;kh&gt;” yazdı." in sayfa and "Öhö" not in sayfa
     assert "sayılırsa düz Whisper 40, Suskun 2." in sayfa
-    assert "Aynı 40 kayıtta Silero tek başına 7, Mubit tek başına 6 kez yanılıyor." in sayfa
+    assert (
+        "Aynı 40 kayıtta düz Whisper'a yalnız Silero eklenince 7, "
+        "yalnız Mubit kullanılınca 6 kayıtta uydurma çıkıyor."
+    ) in sayfa
 
 
 def test_sahne_adlarinda_sure_yok(tmp_path):
@@ -106,6 +109,37 @@ def test_sahne_adlarinda_sure_yok(tmp_path):
     assert "<h2>Yorgun bir iç çekiş</h2>" in sayfa
     assert 'aria-label="Ses kaydı: Yorgun bir iç çekiş"' in sayfa
     assert " sn<" not in sayfa and ' sn"' not in sayfa
+
+
+def test_kaynak_satirlarinda_atif_ve_lisans_baglantisi(tmp_path):
+    sayfa = demo.sayfa(kur(tmp_path, lisanslar={VIDEO: "CC BY 4.0"}))
+    assert "MediaSpeech (Kolobov ve diğerleri, 2021), <a " in sayfa
+    assert '<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>' in sayfa
+    cc0 = '<a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>'
+    assert sayfa.count(cc0) == 2
+
+
+def test_uretici_durunca_eski_sayfa_yerinde_kalmaz(tmp_path):
+    cikti = kur(tmp_path) / "data" / "demo" / "suskun.html"
+    assert demo.main(["--kok", str(tmp_path)]) == 0
+    kur(tmp_path, degistir(demo.VANTILATOR, "", ""))
+    assert demo.main(["--kok", str(tmp_path)]) == 1
+    assert not cikti.exists() and cikti.with_name("suskun.html.eski").exists()
+
+
+@pytest.mark.parametrize(
+    "icerik",
+    ["{", "[]", "{}", '{"dogrulama": {}, "beden_metinli_klip": {}}', None],
+)
+def test_bozuk_ek1_tek_satirlik_hata_verir(tmp_path, icerik, capsys):
+    yol = kur(tmp_path) / "reports" / "ek1.json"
+    if icerik is None:  # anahtarlar tam, bir değer sayı değil
+        icerik = yol.read_text(encoding="utf-8").replace('"wer": 0.125', '"wer": "x"', 1)
+    yol.write_text(icerik, encoding="utf-8")
+    assert demo.main(["--kok", str(tmp_path)]) == 1
+    hata = capsys.readouterr().err
+    assert hata.startswith("hata: ") and "ek1.json" in hata
+    assert hata.count("\n") == 1
 
 
 @pytest.mark.parametrize("lisans", ["CC BY-NC 4.0", "CC BY-SA 4.0", "Sampling+"])

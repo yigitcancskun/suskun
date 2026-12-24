@@ -1,4 +1,4 @@
-# Suskun: tasarım belgesi (sürüm 12, 24 Aralık 2026)
+# Suskun: tasarım belgesi (sürüm 13, 24 Aralık 2026)
 
 Bu belge neyin, neden ve nasıl ölçüleceğini anlatır; kod içermez. Kararlar ve sınırlar, ölçüm koşulmadan önce burada sabitlenir.
 
@@ -417,7 +417,7 @@ Tek sayfalık demo: aynı ses kaydı, solda ham Whisper, sağda Suskun. Ziyaret�
 
 ## 11. Sonradan düzeltilenler
 
-Birinci aşamanın sonuçları 24 Aralık 2026'da görüldü. Aşağıdaki düzeltmeler aynı gün, sonuçlardan sonra yapıldı. Hiçbiri karar kuralını, sınırları, klip listelerini veya raporlanan sayıları değiştirmez. Tablo sürüm 10'un düzeltmelerini gösterir; sürüm 11 sonucun sınıra yakınlığını anlatan [bölüm 11.5](#115-sonucun-5-sınırına-yakınlığı)'i, sürüm 12 ses düzeyini anlatan [bölüm 11.6](#116-ses-düzeyi)'yı ekledi.
+Birinci aşamanın sonuçları 24 Aralık 2026'da görüldü. Aşağıdaki düzeltmeler aynı gün, sonuçlardan sonra yapıldı. Hiçbiri karar kuralını, sınırları, klip listelerini veya raporlanan sayıları değiştirmez. Tablo sürüm 10'un düzeltmelerini gösterir; sürüm 11 sonucun sınıra yakınlığını anlatan [bölüm 11.5](#115-sonucun-5-sınırına-yakınlığı)'i, sürüm 12 ses düzeyini anlatan [bölüm 11.6](#116-ses-düzeyi)'yı, sürüm 13 tanıtım sayfasındaki değişikliği anlatan [bölüm 11.7](#117-tanıtım-sayfası)'yi ekledi.
 
 | Konu | Sürüm 9'da yazan | Sürüm 10'daki düzeltme |
 |---|---|---|
@@ -492,6 +492,14 @@ Etkisini görmek için 422 klibin FSD50K'daki özgün dosyası, `silero_ayarli`n
 - `ham` ve `mubit` için etki ölçülmedi.
 
 Karar eşitlenmiş seslerle verildi ve bu tahmin kararı değiştirmek için kullanılmaz. Eşitleme yalnızca `gercek_ses` kümesindedir: `kuyruk` ve `sentetik_gurultu` düzeyleri bölüm 4'te ayrıca belirlenmiştir, `konusma` kayıtları özgün düzeyindedir. Ek ölçümde yeni konuşmasız klipler, karşılaştırılabilir kalsınlar diye aynı düzeye getirilir.
+
+### 11.7 Tanıtım sayfası
+
+Bölüm 10'daki taslak iki kayda dayanıyordu. Ek ölçümden sonra üç şey değişti:
+
+- **Suskun'un anlamı:** Eğitim yapılmadı. Sayfada ve README'de "Suskun", iki hazır çözümün birleşimi olan `silero_mubit`tir. Yeni bir model olmadığı açıkça yazılır.
+- **"Abone olmayı unutmayın" kaydı:** Ölçümdeki kayıtlar yapay seslidir ve ses motorunun lisansı (CC BY-NC) sayfada kullanılmalarına izin vermez. MediaSpeech'in 2.513 Türkçe kaydında da bu cümle geçmez. Yerine birinin listedeki başka bir kalıbı gerçekten söylediği bir MediaSpeech kaydı (CC BY 4.0) kullanılır ve eksik sayfada belirtilir.
+- **Kalan hata:** Sayfa bir başarısızlığı da gösterir: `silero_mubit`in bir iç çekiş kaydına "Allah'a emanet olun." yazması.
 
 ## Ek A. Seslendirilecek 40 cümle (`configs/cumleler.txt`)
 

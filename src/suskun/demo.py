@@ -80,7 +80,7 @@ def _liste(yol: Path) -> dict:
 
 
 def _sahne(ad: str, aciklama: str, kayit: dict, renk: str, sonuc: tuple, alt: str = "") -> str:
-    ad = escape(f"{ad}, {kayit['klip'].sure_s:.1f}".replace(".", ",") + " sn")
+    ad = escape(ad)
     sutunlar = "".join(
         f'<div class="sutun"><h3>{kim}</h3>'
         f'<p class="serit {renk}">{escape(kayit["metin"][sistem])}</p>'
@@ -100,7 +100,7 @@ def _sahne(ad: str, aciklama: str, kayit: dict, renk: str, sonuc: tuple, alt: st
 def _kareler(kim: str, dolu: int, toplam: int) -> str:
     etiket = f"{kim}: {toplam} kareden {dolu} tanesi dolu"
     kare = '<i class="dolu"></i>' * dolu + "<i></i>" * (toplam - dolu)
-    return f'<div><h3>{kim}</h3><div class="kareler" role="img" aria-label="{etiket}">{kare}</div></div>'
+    return f'<div><h3>{kim}: {dolu}</h3><div class="kareler" role="img" aria-label="{etiket}">{kare}</div></div>'
 
 
 def _kaynak(ad: str, klip) -> str:
@@ -187,15 +187,6 @@ def sayfa(kok: Path) -> str:
     )
 
     toplam = ham["gercek"]["klip"]
-    sayilar = (
-        f"{toplam} müzik ve gürültü kaydında cümle uydurulan: düz Whisper "
-        f"{ham['gercek']['uydurma']}, Suskun {suskun['gercek']['uydurma']}. O bir kayıt bir "
-        f"öksürük: “{oksuruk}”. Silero ve Mubit tek başına "
-        f"{sonuc['silero_ayarli']['gercek']['uydurma']} ve {sonuc['mubit']['gercek']['uydurma']} "
-        "kayıtta uyduruyor. Yalnızca “müzik” gibi ses adı yazılan kayıtlar sayılmadı; sayılırsa "
-        f"{ham['gercek_etiketler_dahil']['uydurma']} ve "
-        f"{suskun['gercek_etiketler_dahil']['uydurma']}."
-    )
     kaynaklar = "\n".join(
         _kaynak(ad, kayit["klip"])
         for ad, kayit in zip(adlar, (vantilator, video, ic_cekis), strict=True)
@@ -204,7 +195,12 @@ def sayfa(kok: Path) -> str:
         sahneler=sahneler,
         kareler=_kareler("Düz Whisper", ham["gercek"]["uydurma"], toplam)
         + _kareler("Suskun", suskun["gercek"]["uydurma"], suskun["gercek"]["klip"]),
-        sayilar=escape(sayilar),
+        toplam=toplam,
+        oksuruk=escape(oksuruk),
+        ham_dahil=ham["gercek_etiketler_dahil"]["uydurma"],
+        suskun_dahil=suskun["gercek_etiketler_dahil"]["uydurma"],
+        silero=sonuc["silero_ayarli"]["gercek"]["uydurma"],
+        mubit=sonuc["mubit"]["gercek"]["uydurma"],
         kaynaklar=kaynaklar,
     )
 

@@ -41,16 +41,18 @@ a { color: inherit; }
 <main>
 <header>
 <h1>Kimse konuşmuyor. Whisper yine de yazıyor.</h1>
-<p>Aynı kaydı iki kez yazıya döktük: solda düz Whisper, sağda Suskun. Kaydı dinleyin, sonra yazılanlara bakın. Gürültü kayıtları yüksek sesli olabilir.</p>
+<p>Aynı kaydı iki kez yazıya döktük: önce düz Whisper, sonra Suskun ile. Kaydı dinleyin, sonra yazılanlara bakın. Sarı yazı, kimse konuşmazken yazılan metindir. Gürültü kayıtları yüksek sesli olabilir.</p>
 </header>
 $sahneler
 <section>
+<h2>$toplam kayıtta sonuç</h2>
+<p>Müzik ve gürültü kayıtları. Her kare bir kayıt; sarı olanlarda kimsenin söylemediği bir şey yazıldı.</p>
 <div class="tablolar">$kareler</div>
-<p>$sayilar</p>
+<p>Suskun'un yanıldığı kayıt bir öksürük; “$oksuruk” yazdı. Yalnızca “müzik” gibi bir ses adı yazılan kayıtlar sayılmadı; sayılırsa düz Whisper $ham_dahil, Suskun $suskun_dahil.</p>
 </section>
 <section>
 <h2>Suskun nedir</h2>
-<p>Yeni bir model değil, eğitim yapılmadı. Kayıtta konuşma arayan Silero ile uydurmayı azaltmak için eğitilmiş Mubit modelini birlikte çalıştırır.</p>
+<p>Yeni bir model değil, eğitim yapılmadı. Kayıtta konuşma arayan Silero ile uydurmayı azaltmak için eğitilmiş Mubit modelini birlikte çalıştırır. Aynı $toplam kayıtta Silero tek başına $silero, Mubit tek başına $mubit kez yanılıyor.</p>
 </section>
 <section class="kisa">
 <h2>Bu sayfa neyi göstermiyor</h2>

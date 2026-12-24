@@ -86,11 +86,26 @@ def test_sayfa_dosyadaki_metin_ve_sayilarla_uretilir(tmp_path):
     # Metin kısaltılmaz, yalnızca HTML için kaçırılır.
     assert "Yorum yapmayı unutmayın, &lt;abone&gt; olun." in sayfa
     assert "Söylenen cümleyi atladı." in sayfa and "Söylenen cümleyi yazdı." in sayfa
-    assert "düz Whisper 33, Suskun 1." in sayfa and "sayılırsa 40 ve 2." in sayfa
     assert "1 kaydın 3&#x27;ünde Suskun" in sayfa and "Düz Whisper 9&#x27;unda" in sayfa
     assert "%12,5" in sayfa and "https://freesound.org/s/434634/" in sayfa
     assert sayfa.count('<i class="dolu"></i>') == 34
     assert sayfa.count("<i></i>") == 7 + 39
+
+
+def test_sayilar_bolumu_dosyadan_ve_kosu_kaydindan_okunur(tmp_path):
+    sayfa = demo.sayfa(kur(tmp_path, degistir(demo.OKSURUK, "Hıh", "Kh <kh>")))
+    assert "<h2>40 kayıtta sonuç</h2>" in sayfa
+    assert "<h3>Düz Whisper: 33</h3>" in sayfa and "<h3>Suskun: 1</h3>" in sayfa
+    assert "bir öksürük; “Kh &lt;kh&gt;” yazdı." in sayfa and "Öhö" not in sayfa
+    assert "sayılırsa düz Whisper 40, Suskun 2." in sayfa
+    assert "Aynı 40 kayıtta Silero tek başına 7, Mubit tek başına 6 kez yanılıyor." in sayfa
+
+
+def test_sahne_adlarinda_sure_yok(tmp_path):
+    sayfa = demo.sayfa(kur(tmp_path))
+    assert "<h2>Yorgun bir iç çekiş</h2>" in sayfa
+    assert 'aria-label="Ses kaydı: Yorgun bir iç çekiş"' in sayfa
+    assert " sn<" not in sayfa and ' sn"' not in sayfa
 
 
 @pytest.mark.parametrize("lisans", ["CC BY-NC 4.0", "CC BY-SA 4.0", "Sampling+"])

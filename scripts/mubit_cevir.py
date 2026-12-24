@@ -32,6 +32,10 @@ def main() -> None:
             check=True,
         )
 
+    if not any((kok / "data" / "manifest").glob("*.jsonl")):
+        print("Çeviri bitti. Ölçüm verisi olmadığı için karşılaştırma atlandı.")
+        return
+
     klipler, _ = kosucu.klipleri_topla(kok / "data", "dev")
     secilen = []
     for kume in ("konusma", "gercek_ses"):

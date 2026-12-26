@@ -3,11 +3,11 @@
 # Suskun
 
 <p align="left">
-  <a href="https://github.com/yigitcancskun/suskun"><img src="https://img.shields.io/badge/GitHub-yigitcancskun%2Fsuskun-181717?style=flat-square&logo=github&logoColor=white" alt="GitHub" /></a>
+  <a href="https://github.com/oma-ai-lab/suskun"><img src="https://img.shields.io/badge/GitHub-oma--ai--lab%2Fsuskun-181717?style=flat-square&logo=github&logoColor=white" alt="GitHub" /></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
   <img src="https://img.shields.io/badge/Whisper-412991?style=flat-square" alt="Whisper" />
   <img src="https://img.shields.io/badge/Silero%20VAD-4B5563?style=flat-square" alt="Silero VAD" />
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/yigitcancskun/suskun?style=flat-square" alt="License" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/oma-ai-lab/suskun?style=flat-square" alt="License" /></a>
 </p>
 
 <p align="center"><img src="assets/readme/ana.gif" width="840" alt="Gece yarısı bir kayıt stüdyosunun kesiti. Soldaki odada mikrofon açık ama sandalye boş. Aynı gürültü dalgası iki yoldan gidiyor: üst katta düz Whisper &quot;İzlediğiniz için teşekkür ederim.&quot; yazıyor, alt katta Silero ve Mubit'ten oluşan Suskun'un kâğıdı boş kalıyor."></p>
